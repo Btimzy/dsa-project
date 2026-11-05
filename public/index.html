@@ -3,10 +3,89 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Event Ticketing Capstone</title>
+  <title>Browse Events - Event Ticketing and Booking</title>
+  <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <h1>Event Ticketing and Booking</h1>
-  <p>Server skeleton running on Node.js.</p>
+  <header class="site-header">
+    <div class="header-container">
+      <a href="index.html" class="brand-link">🎟️ Ticketa &mdash; Event Ticketing and Booking</a>
+      <nav class="nav-links">
+        <a href="index.html" class="nav-link">Explore Events</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <section class="page-hero">
+      <h1>Discover Upcoming Events</h1>
+      <p>Browse, filter, and reserve tickets instantly for top events across the country.</p>
+    </section>
+
+    <!-- Search & Filter Controls -->
+    <section class="filters-card" aria-label="Event search and filter controls">
+      <form id="filter-form" class="filters-grid" onsubmit="event.preventDefault();">
+        <div class="form-group">
+          <label for="search-input">Search Events</label>
+          <input
+            type="text"
+            id="search-input"
+            class="form-input"
+            placeholder="Search by title, venue..."
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="city-filter">City</label>
+          <select id="city-filter" class="form-select">
+            <option value="">All Cities</option>
+            <option value="Lagos">Lagos</option>
+            <option value="Abuja">Abuja</option>
+            <option value="Port Harcourt">Port Harcourt</option>
+            <option value="Ibadan">Ibadan</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="max-price-input">Max Price (₦)</label>
+          <input
+            type="number"
+            id="max-price-input"
+            class="form-input"
+            min="0"
+            step="500"
+            placeholder="e.g. 5000"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="sort-select">Sort By</label>
+          <select id="sort-select" class="form-select">
+            <option value="date">Date (Earliest first)</option>
+            <option value="price">Price (Lowest first)</option>
+            <option value="availability">Availability (Most seats left)</option>
+          </select>
+        </div>
+
+        <div class="filter-actions">
+          <button type="button" id="reset-filters-btn" class="btn btn-secondary">Reset</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Events List Container -->
+    <section aria-label="Events list">
+      <div id="events-container" class="events-grid" aria-live="polite">
+        <!-- Event cards rendered dynamically by home.js via ui.el() -->
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>&copy; 2026 Ticketa Capstone. Built with pure JavaScript (no frameworks).</p>
+  </footer>
+
+  <script type="module" src="js/pages/home.js"></script>
 </body>
 </html>
