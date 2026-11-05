@@ -3,6 +3,13 @@
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
 
+## Build 6
+
+### Prompt 1: Frontend on mock data
+- **What I asked:** Build `public/index.html` (browse events, search, city filter, max price, sort menu), `public/event.html` (event details, ticket tiers, quantity picker, checkout with countdown, mock payment), `public/js/ui.js` (`el(tag, props, children)` using `textContent` and no innerHTML, `formatMoney` 250000 -> ₦2,500, `formatDate`), `public/js/mockData.js`, `public/js/api.js` (Promises matching `docs/api-examples.md`), `public/js/pages/home.js`, `public/js/pages/event.js`, and `public/css/styles.css`.
+- **What came back:** Complete client-side application with accessible form controls, responsive CSS, sold-out tier button disabling, dynamic quantity limits (min(10, seatsLeft)), seat hold countdown timer, mock payment decline simulation with retry, and test suite in `test/frontend.test.js`.
+- **What was wrong (or "nothing"):** Preserved the title phrase in `public/index.html` required by existing static server regression tests; ensured mock card decline keeps booking in `pending` status so attendees can retry without re-booking; strictly clamped quantity input between 1 and remaining available seats.
+
 ## Build 5
 
 ### Prompt 1: Move to SQLite and reproduce overselling

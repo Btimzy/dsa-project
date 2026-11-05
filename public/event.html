@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Event Details & Booking - Ticketa</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-container">
+      <a href="index.html" class="brand-link">🎟️ Ticketa</a>
+      <nav class="nav-links">
+        <a href="index.html" class="nav-link">← All Events</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="index.html">← Back to events</a>
+    </nav>
+
+    <!-- Error message if event not found or failed to load -->
+    <div id="page-error" class="alert alert-danger" style="display: none;" role="alert"></div>
+
+    <!-- Event Hero & Details Section -->
+    <div id="event-header-container">
+      <!-- Injected by event.js via ui.el -->
+    </div>
+
+    <!-- Ticket Tiers Section -->
+    <section id="tiers-section" class="tiers-section" aria-label="Ticket tiers selection">
+      <h2 class="section-title">Select a Ticket Tier</h2>
+      <div id="tiers-container" class="tiers-grid">
+        <!-- Injected by event.js -->
+      </div>
+    </section>
+
+    <!-- Quantity & Booking Box (active once a tier is selected) -->
+    <section id="booking-box-container" class="booking-box" style="display: none;" aria-label="Reserve tickets">
+      <h2 class="section-title">Book Tickets</h2>
+      <form id="booking-form" class="booking-form" onsubmit="event.preventDefault();">
+        <div class="form-group qty-control">
+          <label for="ticket-quantity">Quantity</label>
+          <input
+            type="number"
+            id="ticket-quantity"
+            class="form-input"
+            min="1"
+            max="10"
+            value="1"
+            required
+          />
+        </div>
+
+        <div class="order-summary">
+          <span class="order-summary-title">Selected Tier & Price</span>
+          <span id="selected-tier-summary" class="order-total-price">-</span>
+        </div>
+
+        <div>
+          <button type="button" id="proceed-to-checkout-btn" class="btn btn-primary">
+            Proceed to Checkout
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Checkout & Payment Section -->
+    <section id="checkout-section" style="display: none;" aria-label="Checkout and Payment">
+      <!-- Seat Hold Countdown Banner -->
+      <div id="countdown-banner" class="countdown-banner" role="timer" aria-live="polite">
+        <div class="countdown-title">
+          <span>⏱️</span>
+          <span>Seats held for checkout:</span>
+        </div>
+        <div id="countdown-timer" class="countdown-timer">10:00</div>
+      </div>
+
+      <div class="checkout-card">
+        <div class="checkout-header">
+          <h2 class="section-title" style="margin-bottom: 0.25rem;">Complete Your Booking</h2>
+          <p id="checkout-ref-line" style="color: var(--text-muted); font-size: 0.9rem;">
+            Booking Reference: <strong id="checkout-ref-code"></strong>
+          </p>
+        </div>
+
+        <table class="checkout-details-table" aria-label="Booking summary">
+          <tbody>
+            <tr>
+              <td>Event:</td>
+              <td id="checkout-event-title">-</td>
+            </tr>
+            <tr>
+              <td>Tier:</td>
+              <td id="checkout-tier-name">-</td>
+            </tr>
+            <tr>
+              <td>Quantity:</td>
+              <td id="checkout-quantity">-</td>
+            </tr>
+            <tr>
+              <td>Total Amount:</td>
+              <td id="checkout-total-amount" style="color: var(--primary); font-size: 1.15rem;">-</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- Payment Error Alert Box -->
+        <div id="payment-error-alert" class="alert alert-danger" style="display: none;" role="alert" aria-live="assertive">
+          <span id="payment-error-message"></span>
+        </div>
+
+        <!-- Payment Form -->
+        <form id="payment-form" onsubmit="event.preventDefault();">
+          <div class="form-group" style="margin-bottom: 1rem;">
+            <label for="cardholder-name">Cardholder Name</label>
+            <input
+              type="text"
+              id="cardholder-name"
+              class="form-input"
+              value="Ada Lovelace"
+              required
+            />
+          </div>
+
+          <div class="form-group" style="margin-bottom: 1rem;">
+            <label for="card-number">Card Number</label>
+            <input
+              type="text"
+              id="card-number"
+              class="form-input"
+              value="4111 2222 3333 4444"
+              maxlength="19"
+              required
+            />
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+            <div class="form-group">
+              <label for="card-expiry">Expiry (MM/YY)</label>
+              <input
+                type="text"
+                id="card-expiry"
+                class="form-input"
+                value="12/28"
+                maxlength="5"
+                placeholder="MM/YY"
+                required
+              />
+            </div>
+            <div class="form-group">
+              <label for="card-cvc">CVC</label>
+              <input
+                type="text"
+                id="card-cvc"
+                class="form-input"
+                value="123"
+                maxlength="4"
+                placeholder="123"
+                required
+              />
+            </div>
+          </div>
+
+          <!-- Simulation Toggle for Testing Decline -->
+          <div class="form-group" style="margin-bottom: 1.5rem; flex-direction: row; align-items: center; gap: 0.5rem;">
+            <input type="checkbox" id="simulate-decline-toggle" style="width: 18px; height: 18px; cursor: pointer;" />
+            <label for="simulate-decline-toggle" style="cursor: pointer; font-size: 0.9rem; font-weight: 500;">
+              Simulate declined card (Insufficient funds)
+            </label>
+          </div>
+
+          <button type="submit" id="pay-submit-btn" class="btn btn-primary btn-block">
+            Pay Now
+          </button>
+
+          <button type="button" id="cancel-booking-btn" class="btn btn-danger btn-block" style="margin-top: 0.75rem;">
+            Cancel Booking &amp; Release Seats
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Success Confirmation Screen -->
+    <section id="confirmation-section" style="display: none;" aria-label="Booking confirmed">
+      <div class="confirmation-card">
+        <div class="success-icon" aria-hidden="true">✓</div>
+        <h2>Payment Confirmed!</h2>
+        <p style="color: var(--text-muted);">Your tickets have been reserved successfully.</p>
+
+        <div class="reference-display" id="confirmed-reference-code">--------</div>
+
+        <table class="receipt-table" aria-label="Payment receipt">
+          <tbody>
+            <tr>
+              <td>Event:</td>
+              <td id="receipt-event-title">-</td>
+            </tr>
+            <tr>
+              <td>Tier:</td>
+              <td id="receipt-tier-name">-</td>
+            </tr>
+            <tr>
+              <td>Tickets:</td>
+              <td id="receipt-quantity">-</td>
+            </tr>
+            <tr>
+              <td>Total Paid:</td>
+              <td id="receipt-total-paid">-</td>
+            </tr>
+            <tr>
+              <td>Transaction ID:</td>
+              <td id="receipt-transaction-id" style="font-family: monospace;">-</td>
+            </tr>
+            <tr>
+              <td>Status:</td>
+              <td><span class="badge badge-available">PAID</span></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div>
+          <a href="index.html" class="btn btn-primary">Explore More Events</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>&copy; 2026 Ticketa Capstone. Built with pure JavaScript (no frameworks).</p>
+  </footer>
+
+  <script type="module" src="js/pages/event.js"></script>
+</body>
+</html>
