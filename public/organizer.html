@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Organizer Dashboard - Event Ticketing and Booking</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-container">
+      <a href="index.html" class="brand-link">🎟️ Ticketa &mdash; Event Ticketing and Booking</a>
+      <nav id="nav-links" class="nav-links" aria-label="Main navigation"></nav>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <section class="page-hero">
+      <h1>Organizer Dashboard</h1>
+      <p>Create events, manage ticket tiers, publish when ready, and track bookings for your events.</p>
+    </section>
+
+    <div id="org-auth-gate" style="display: none;"></div>
+
+    <div id="org-workspace" style="display: none;">
+      <div id="org-error" class="alert alert-danger" style="display: none;" role="alert" aria-live="assertive"></div>
+      <div id="org-status" class="alert alert-success" style="display: none;" aria-live="polite"></div>
+
+      <!-- Create Event Form (S02) -->
+      <section class="filters-card" aria-label="Create a new event">
+        <h2 class="section-title">Create New Event</h2>
+        <form id="create-event-form" class="filters-grid">
+          <div class="form-group">
+            <label for="evt-title">Event Title</label>
+            <input type="text" id="evt-title" class="form-input" placeholder="e.g. Lagos Tech Fest" required />
+          </div>
+
+          <div class="form-group">
+            <label for="evt-city">City</label>
+            <input type="text" id="evt-city" class="form-input" placeholder="e.g. Lagos" required />
+          </div>
+
+          <div class="form-group">
+            <label for="evt-venue">Venue</label>
+            <input type="text" id="evt-venue" class="form-input" placeholder="e.g. Landmark Centre" />
+          </div>
+
+          <div class="form-group">
+            <label for="evt-starts-at">Date &amp; Time</label>
+            <input type="datetime-local" id="evt-starts-at" class="form-input" required />
+          </div>
+
+          <div class="filter-actions">
+            <button type="submit" id="create-event-btn" class="btn btn-primary">Create Draft Event</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Organizer Events List -->
+      <section aria-label="My organized events">
+        <h2 class="section-title">My Events</h2>
+        <div id="organizer-events-container" class="organizer-events-list" aria-live="polite">
+          <div class="empty-state">
+            <p>Loading your events...</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>&copy; 2026 Ticketa Capstone. Built with pure JavaScript (no frameworks).</p>
+  </footer>
+
+  <script type="module" src="js/pages/organizer.js"></script>
+</body>
+</html>

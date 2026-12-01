@@ -46,6 +46,8 @@ function mapDomainErrorCodeToStatus(code) {
     case 'VALIDATION':
       return 400;
     case 'UNAUTHORIZED':
+    case 'UNAUTHENTICATED':
+    case 'INVALID_CREDENTIALS':
       return 401;
     case 'FORBIDDEN':
       return 403;
@@ -53,6 +55,7 @@ function mapDomainErrorCodeToStatus(code) {
       return 404;
     case 'PAYMENT_DECLINED':
       return 402;
+    case 'EMAIL_TAKEN':
     case 'SOLD_OUT':
     case 'NOT_SOLD_OUT':
     case 'INVALID_STATE':

@@ -50,6 +50,27 @@ function mapBookingRow(row) {
   };
 }
 
+function mapUserRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    email: row.email,
+    role: row.role,
+    passwordHash: row.password_hash || null,
+    createdAt: row.created_at,
+  };
+}
+
+function mapSessionRow(row) {
+  if (!row) return null;
+  return {
+    tokenHash: row.token_hash,
+    userId: row.user_id,
+    expiresAt: row.expires_at,
+    createdAt: row.created_at,
+  };
+}
+
 export class SqliteRepository {
   #db;
   useAtomicReservation = true;
@@ -60,6 +81,88 @@ export class SqliteRepository {
 
   get db() {
     return this.#db;
+  }
+
+  // --- Users ---
+
+  async createUser(user) {
+    const stmt = this.#db.prepare(`
+      INSERT INTO users (id, email, role, password_hash, created_at)
+      VALUES (?, ?, ?, ?, ?)
+    `);
+    stmt.run(
+      user.id,
+      user.email.trim().toLowerCase(),
+      user.role,
+      user.passwordHash || null,
+      user.createdAt || new Date().toISOString()
+    );
+    return this.findUserById(user.id);
+  }
+
+  async findUserById(id) {
+    const stmt = this.#db.prepare('SELECT * FROM users WHERE id = ?');
+    return mapUserRow(stmt.get(id));
+  }
+
+  async findUserByEmail(email) {
+    if (typeof email !== 'string') return null;
+    const stmt = this.#db.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)');
+    return mapUserRow(stmt.get(email.trim()));
+  }
+
+  async updateUser(id, partial) {
+    const current = await this.findUserById(id);
+    if (!current) return null;
+
+    const fields = [];
+    const values = [];
+    if (partial.email !== undefined) {
+      fields.push('email = ?');
+      values.push(partial.email.trim().toLowerCase());
+    }
+    if (partial.role !== undefined) {
+      fields.push('role = ?');
+      values.push(partial.role);
+    }
+    if (partial.passwordHash !== undefined) {
+      fields.push('password_hash = ?');
+      values.push(partial.passwordHash);
+    }
+
+    if (fields.length > 0) {
+      values.push(id);
+      this.#db.prepare(`UPDATE users SET ${fields.join(', ')} WHERE id = ?`).run(...values);
+    }
+
+    return this.findUserById(id);
+  }
+
+  // --- Sessions ---
+
+  async createSession(session) {
+    const stmt = this.#db.prepare(`
+      INSERT INTO sessions (token_hash, user_id, expires_at, created_at)
+      VALUES (?, ?, ?, ?)
+    `);
+    stmt.run(
+      session.tokenHash,
+      session.userId,
+      session.expiresAt,
+      session.createdAt || new Date().toISOString()
+    );
+    return this.findSessionByTokenHash(session.tokenHash);
+  }
+
+  async findSessionByTokenHash(tokenHash) {
+    const stmt = this.#db.prepare('SELECT * FROM sessions WHERE token_hash = ?');
+    return mapSessionRow(stmt.get(tokenHash));
+  }
+
+  async deleteSessionByTokenHash(tokenHash) {
+    const stmt = this.#db.prepare('DELETE FROM sessions WHERE token_hash = ?');
+    const res = stmt.run(tokenHash);
+    return res.changes > 0;
   }
 
   // --- Events ---
@@ -306,6 +409,12 @@ export class SqliteRepository {
   async listBookingsByUser(userId) {
     const stmt = this.#db.prepare('SELECT * FROM bookings WHERE user_id = ? ORDER BY created_at DESC');
     const rows = stmt.all(userId);
+    return rows.map(mapBookingRow);
+  }
+
+  async listBookingsByEvent(eventId) {
+    const stmt = this.#db.prepare('SELECT * FROM bookings WHERE event_id = ? ORDER BY created_at DESC');
+    const rows = stmt.all(eventId);
     return rows.map(mapBookingRow);
   }
 }

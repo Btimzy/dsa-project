@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Event Details & Booking - Ticketa</title>
+  <title>Event Details &amp; Booking - Event Ticketing and Booking</title>
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <header class="site-header">
     <div class="header-container">
-      <a href="index.html" class="brand-link">🎟️ Ticketa</a>
-      <nav class="nav-links">
-        <a href="index.html" class="nav-link">← All Events</a>
+      <a href="index.html" class="brand-link">🎟️ Ticketa &mdash; Event Ticketing and Booking</a>
+      <nav id="nav-links" class="nav-links" aria-label="Main navigation">
+        <a href="index.html" class="nav-link">Explore Events</a>
       </nav>
     </div>
   </header>
@@ -26,20 +26,21 @@
 
     <!-- Event Hero & Details Section -->
     <div id="event-header-container">
-      <!-- Injected by event.js via ui.el -->
+      <div class="empty-state"><p>Loading event details...</p></div>
     </div>
 
     <!-- Ticket Tiers Section -->
     <section id="tiers-section" class="tiers-section" aria-label="Ticket tiers selection">
       <h2 class="section-title">Select a Ticket Tier</h2>
-      <div id="tiers-container" class="tiers-grid">
-        <!-- Injected by event.js -->
-      </div>
+      <div id="tiers-container" class="tiers-grid"></div>
     </section>
 
     <!-- Quantity & Booking Box (active once a tier is selected) -->
     <section id="booking-box-container" class="booking-box" style="display: none;" aria-label="Reserve tickets">
       <h2 class="section-title">Book Tickets</h2>
+      <div id="booking-auth-callout" class="alert alert-info" style="display: none;"></div>
+      <div id="booking-error-alert" class="alert alert-danger" style="display: none;" role="alert"></div>
+
       <form id="booking-form" class="booking-form" onsubmit="event.preventDefault();">
         <div class="form-group qty-control">
           <label for="ticket-quantity">Quantity</label>
@@ -55,7 +56,7 @@
         </div>
 
         <div class="order-summary">
-          <span class="order-summary-title">Selected Tier & Price</span>
+          <span class="order-summary-title">Selected Tier &amp; Price</span>
           <span id="selected-tier-summary" class="order-total-price">-</span>
         </div>
 
@@ -69,7 +70,6 @@
 
     <!-- Checkout & Payment Section -->
     <section id="checkout-section" style="display: none;" aria-label="Checkout and Payment">
-      <!-- Seat Hold Countdown Banner -->
       <div id="countdown-banner" class="countdown-banner" role="timer" aria-live="polite">
         <div class="countdown-title">
           <span>⏱️</span>
@@ -107,64 +107,32 @@
           </tbody>
         </table>
 
-        <!-- Payment Error Alert Box -->
         <div id="payment-error-alert" class="alert alert-danger" style="display: none;" role="alert" aria-live="assertive">
           <span id="payment-error-message"></span>
         </div>
 
-        <!-- Payment Form -->
         <form id="payment-form" onsubmit="event.preventDefault();">
           <div class="form-group" style="margin-bottom: 1rem;">
             <label for="cardholder-name">Cardholder Name</label>
-            <input
-              type="text"
-              id="cardholder-name"
-              class="form-input"
-              value="Ada Lovelace"
-              required
-            />
+            <input type="text" id="cardholder-name" class="form-input" value="Ada Lovelace" required />
           </div>
 
           <div class="form-group" style="margin-bottom: 1rem;">
             <label for="card-number">Card Number</label>
-            <input
-              type="text"
-              id="card-number"
-              class="form-input"
-              value="4111 2222 3333 4444"
-              maxlength="19"
-              required
-            />
+            <input type="text" id="card-number" class="form-input" value="4111 2222 3333 4444" maxlength="19" required />
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
             <div class="form-group">
               <label for="card-expiry">Expiry (MM/YY)</label>
-              <input
-                type="text"
-                id="card-expiry"
-                class="form-input"
-                value="12/28"
-                maxlength="5"
-                placeholder="MM/YY"
-                required
-              />
+              <input type="text" id="card-expiry" class="form-input" value="12/28" maxlength="5" placeholder="MM/YY" required />
             </div>
             <div class="form-group">
               <label for="card-cvc">CVC</label>
-              <input
-                type="text"
-                id="card-cvc"
-                class="form-input"
-                value="123"
-                maxlength="4"
-                placeholder="123"
-                required
-              />
+              <input type="text" id="card-cvc" class="form-input" value="123" maxlength="4" placeholder="123" required />
             </div>
           </div>
 
-          <!-- Simulation Toggle for Testing Decline -->
           <div class="form-group" style="margin-bottom: 1.5rem; flex-direction: row; align-items: center; gap: 0.5rem;">
             <input type="checkbox" id="simulate-decline-toggle" style="width: 18px; height: 18px; cursor: pointer;" />
             <label for="simulate-decline-toggle" style="cursor: pointer; font-size: 0.9rem; font-weight: 500;">
@@ -221,8 +189,9 @@
           </tbody>
         </table>
 
-        <div>
-          <a href="index.html" class="btn btn-primary">Explore More Events</a>
+        <div class="action-row" style="justify-content: center;">
+          <a href="tickets.html" class="btn btn-primary">View My Tickets</a>
+          <a href="index.html" class="btn btn-secondary">Explore More Events</a>
         </div>
       </div>
     </section>
