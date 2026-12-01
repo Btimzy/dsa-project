@@ -2,18 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { formatMoney, formatDate } from '../public/js/ui.js';
-import { resetMockData, getMockState } from '../public/js/mockData.js';
+import { clearSession, getSessionUser, getToken } from '../public/js/session.js';
 import {
+  setApiBaseUrl,
+  signup,
+  login,
+  logout,
+  getCurrentUser,
+  createEvent,
+  updateEvent,
+  addTier,
+  publishEvent,
+  unpublishEvent,
+  listOrganizerEvents,
+  listEventBookings,
   listEvents,
   getEvent,
   createBooking,
+  listMyBookings,
   pay,
   cancelBooking,
-  getBooking,
   ApiError,
 } from '../public/js/api.js';
 import { buildServer } from '../src/server.js';
-import { createMemoryRepository } from '../src/repositories/memory.js';
+import { createDatabaseConnection } from '../src/db/connection.js';
+import { createSqliteRepository } from '../src/repositories/sqlite.js';
 import { createMockPaymentGateway } from '../src/lib/mockPaymentGateway.js';
 
 function requestStatic(server, pathname) {
@@ -43,9 +56,25 @@ function requestStatic(server, pathname) {
   });
 }
 
-test('Build 6 - Frontend, Mock API, and UI Formatting', async (t) => {
+test('Build 6 & 7 - Connected Frontend API Client, UI Formatters, and Static Pages', async (t) => {
+  const db = createDatabaseConnection(':memory:');
+  const repo = createSqliteRepository(db);
+  const paymentGateway = createMockPaymentGateway();
+  const server = buildServer({ repo, paymentGateway });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  setApiBaseUrl(`http://127.0.0.1:${port}`);
+
+  t.after(async () => {
+    clearSession();
+    setApiBaseUrl('');
+    await new Promise((resolve) => server.close(resolve));
+    db.close();
+  });
+
   t.beforeEach(() => {
-    resetMockData();
+    clearSession();
   });
 
   await t.test('Rule: formatMoney formats whole cents (kobo) correctly (250000 -> ₦2,500)', () => {
@@ -62,194 +91,152 @@ test('Build 6 - Frontend, Mock API, and UI Formatting', async (t) => {
     assert.ok(formatted.includes('Nov'));
   });
 
-  await t.test('S05 Mock API: listEvents with filtering and sorting', async () => {
-    // 1. List all events
-    const all = await listEvents();
-    assert.ok(all.length >= 4);
+  await t.test('Connected Flow: Organizer creates, tiers, edits, publishes; Attendee browses, books, pays (with decline retry)', async () => {
+    // 1. Organizer signs up through frontend api.js
+    const orgSignup = await signup({
+      email: 'organizer.connected@example.com',
+      password: 'Password123!',
+      role: 'organizer',
+    });
+    assert.equal(orgSignup.user.role, 'organizer');
+    assert.equal(getToken(), orgSignup.token);
+    assert.equal(getSessionUser().email, 'organizer.connected@example.com');
 
-    // 2. Filter by search query
-    const searchMatch = await listEvents({ q: 'Tech Fest' });
-    assert.equal(searchMatch.length, 1);
-    assert.equal(searchMatch[0].id, 'evt-lagos-tech-fest');
+    // 2. Organizer creates draft event and verifies it's not yet public
+    const evt = await createEvent({
+      title: 'Lagos Tech Fest 2026',
+      city: 'Lagos',
+      venue: 'Landmark Centre',
+      startsAt: '2026-12-20T18:00:00Z',
+    });
+    assert.equal(evt.status, 'draft');
 
-    // 3. Filter by city
-    const abuja = await listEvents({ city: 'Abuja' });
-    assert.equal(abuja.length, 1);
-    assert.equal(abuja[0].city, 'Abuja');
+    const publicBefore = await listEvents();
+    assert.equal(publicBefore.length, 0);
 
-    // 4. Filter by max price (kobo)
-    const cheap = await listEvents({ maxPriceCents: 150000 }); // <= ₦1,500
-    assert.ok(cheap.length > 0);
-    for (const evt of cheap) {
-      assert.ok(evt.minPriceCents <= 150000);
-    }
+    // 3. Organizer edits event and adds tiers (including a low-capacity VIP tier)
+    const edited = await updateEvent(evt.id, { venue: 'Landmark Centre, VI' });
+    assert.equal(edited.venue, 'Landmark Centre, VI');
 
-    // 5. Sort by price
-    const byPrice = await listEvents({}, 'price');
-    for (let i = 0; i < byPrice.length - 1; i++) {
-      assert.ok((byPrice[i].minPriceCents ?? 0) <= (byPrice[i + 1].minPriceCents ?? 0));
-    }
+    const generalTier = await addTier(evt.id, {
+      name: 'General Admission',
+      priceCents: 500_000,
+      capacity: 50,
+    });
+    const vipTier = await addTier(evt.id, {
+      name: 'VIP Pass',
+      priceCents: 1_500_000,
+      capacity: 2,
+    });
 
-    // 6. Sort by availability
-    const byAvail = await listEvents({}, 'availability');
-    for (let i = 0; i < byAvail.length - 1; i++) {
-      assert.ok(byAvail[i].seatsLeft >= byAvail[i + 1].seatsLeft);
-    }
-  });
+    // 4. Organizer publishes event -> appears in listEvents & getEvent
+    const published = await publishEvent(evt.id);
+    assert.equal(published.status, 'published');
 
-  await t.test('S06 Mock API: getEvent returns event details and ticket tiers with seatsLeft', async () => {
-    const evt = await getEvent('evt-lagos-tech-fest');
-    assert.equal(evt.id, 'evt-lagos-tech-fest');
-    assert.ok(Array.isArray(evt.tiers));
-    assert.ok(evt.tiers.length >= 3);
+    const orgList = await listOrganizerEvents();
+    assert.equal(orgList.length, 1);
+    assert.equal(orgList[0].tiers.length, 2);
 
-    // Check sold out tier
-    const earlyBird = evt.tiers.find((t) => t.id === 'tier-ltf-early-bird');
-    assert.ok(earlyBird);
-    assert.equal(earlyBird.sold, earlyBird.capacity);
-    assert.equal(earlyBird.seatsLeft, 0);
+    // Log out organizer
+    logout();
+    assert.equal(getToken(), null);
 
-    // Check non-existent event
+    // 5. Public visitor searches and views event
+    const searchRes = await listEvents({ q: 'Tech Fest', city: 'Lagos', maxPriceCents: 600_000 }, 'price');
+    assert.equal(searchRes.length, 1);
+    assert.equal(searchRes[0].id, evt.id);
+
+    const evtDetail = await getEvent(evt.id);
+    assert.equal(evtDetail.tiers.length, 2);
+    assert.equal(evtDetail.tiers.find((x) => x.id === vipTier.id).seatsLeft, 2);
+
+    // 6. Unauthenticated createBooking fails with UNAUTHENTICATED
     await assert.rejects(
-      () => getEvent('invalid-event-id'),
-      (err) => err instanceof ApiError && err.code === 'NOT_FOUND'
-    );
-  });
-
-  await t.test('S06 Mock API: createBooking enforces capacity and quantity limits (max 10, cannot exceed seatsLeft)', async () => {
-    // 1. Quantity > 10 rejected
-    await assert.rejects(
-      () => createBooking('tier-ltf-general', 11),
-      (err) => err instanceof ApiError && err.code === 'VALIDATION'
-    );
-
-    // 2. Quantity < 1 rejected
-    await assert.rejects(
-      () => createBooking('tier-ltf-general', 0),
-      (err) => err instanceof ApiError && err.code === 'VALIDATION'
+      () => createBooking(generalTier.id, 1),
+      (err) => err instanceof ApiError && err.code === 'UNAUTHENTICATED'
     );
 
-    // 3. Booking sold out tier rejected
+    // 7. Attendee signs up and verifies session via getCurrentUser
+    await signup({
+      email: 'attendee.connected@example.com',
+      password: 'Password123!',
+      role: 'attendee',
+    });
+    const me = await getCurrentUser();
+    assert.equal(me.role, 'attendee');
+
+    // 8. Attendee books VIP (2 left) -> requesting 3 rejected SOLD_OUT, requesting 2 succeeds
     await assert.rejects(
-      () => createBooking('tier-ltf-early-bird', 1),
+      () => createBooking(vipTier.id, 3),
       (err) => err instanceof ApiError && err.code === 'SOLD_OUT'
     );
 
-    // 4. Booking tier with 2 seats left: requesting 3 rejected
+    const vipBooking = await createBooking(vipTier.id, 2);
+    assert.equal(vipBooking.status, 'pending');
+    assert.equal(vipBooking.amountCents, 3_000_000);
+
+    // VIP tier now has 0 seats left
+    const evtAfterBook = await getEvent(evt.id);
+    assert.equal(evtAfterBook.tiers.find((x) => x.id === vipTier.id).seatsLeft, 0);
+
+    // 9. Payment decline leaves booking pending, retry succeeds
     await assert.rejects(
-      () => createBooking('tier-ltf-vip', 3),
-      (err) => err instanceof ApiError && err.code === 'SOLD_OUT'
-    );
-
-    // 5. Booking tier with 2 seats left: requesting 2 succeeds
-    const booking = await createBooking('tier-ltf-vip', 2);
-    assert.ok(booking.reference);
-    assert.equal(booking.quantity, 2);
-    assert.equal(booking.status, 'pending');
-    assert.equal(booking.amountCents, 3000000);
-
-    // VIP tier is now sold out
-    const updatedEvt = await getEvent('evt-lagos-tech-fest');
-    const vipTier = updatedEvt.tiers.find((t) => t.id === 'tier-ltf-vip');
-    assert.equal(vipTier.seatsLeft, 0);
-
-    // Subsequent booking rejected as sold out
-    await assert.rejects(
-      () => createBooking('tier-ltf-vip', 1),
-      (err) => err instanceof ApiError && err.code === 'SOLD_OUT'
-    );
-  });
-
-  await t.test('S07 Mock API: Mock payment handling, card decline retry, and cancellation', async () => {
-    const booking = await createBooking('tier-ltf-general', 2);
-    assert.equal(booking.status, 'pending');
-
-    // 1. Payment declined
-    await assert.rejects(
-      () => pay(booking.reference, { shouldDecline: true, declineReason: 'Insufficient funds' }),
+      () => pay(vipBooking.reference, { shouldDecline: true, declineReason: 'Insufficient funds' }),
       (err) => err instanceof ApiError && err.code === 'PAYMENT_DECLINED'
     );
 
-    // Booking remains pending so user can retry
-    const pendingBooking = await getBooking(booking.reference);
-    assert.equal(pendingBooking.status, 'pending');
-
-    // 2. Retry with successful payment
-    const paidResult = await pay(booking.reference, { shouldDecline: false });
+    const paidResult = await pay(vipBooking.reference, { shouldDecline: false });
     assert.equal(paidResult.booking.status, 'paid');
-    assert.equal(paidResult.payment.success, true);
-    assert.ok(paidResult.payment.transactionId);
 
-    // 3. Paying again throws INVALID_TRANSITION
-    await assert.rejects(
-      () => pay(booking.reference, { shouldDecline: false }),
-      (err) => err instanceof ApiError && err.code === 'INVALID_TRANSITION'
-    );
-  });
+    // 10. Attendee sees booking in listMyBookings
+    const myBookings = await listMyBookings();
+    assert.equal(myBookings.length, 1);
+    assert.equal(myBookings[0].reference, vipBooking.reference);
 
-  await t.test('Build 6 API: Cancel unpaid booking releases seats', async () => {
-    const initialEvt = await getEvent('evt-lagos-tech-fest');
-    const generalTierInitial = initialEvt.tiers.find((t) => t.id === 'tier-ltf-general');
-    const initialSeats = generalTierInitial.seatsLeft;
-
-    const booking = await createBooking('tier-ltf-general', 3);
-    const midEvt = await getEvent('evt-lagos-tech-fest');
-    assert.equal(
-      midEvt.tiers.find((t) => t.id === 'tier-ltf-general').seatsLeft,
-      initialSeats - 3
-    );
-
-    // Cancel booking releases the 3 seats
-    const cancelled = await cancelBooking(booking.reference);
+    // 11. Cancel unpaid booking releases seats
+    const genBooking = await createBooking(generalTier.id, 3);
+    const cancelled = await cancelBooking(genBooking.reference);
     assert.equal(cancelled.status, 'cancelled');
 
-    const finalEvt = await getEvent('evt-lagos-tech-fest');
-    assert.equal(
-      finalEvt.tiers.find((t) => t.id === 'tier-ltf-general').seatsLeft,
-      initialSeats
-    );
+    const evtAfterCancel = await getEvent(evt.id);
+    assert.equal(evtAfterCancel.tiers.find((x) => x.id === generalTier.id).seatsLeft, 50);
+
+    // 12. Organizer logs back in, sees event bookings, and can unpublish event
+    logout();
+    await login({ email: 'organizer.connected@example.com', password: 'Password123!' });
+    const eventBookings = await listEventBookings(evt.id);
+    assert.equal(eventBookings.length, 2);
+
+    const unpublished = await unpublishEvent(evt.id);
+    assert.equal(unpublished.status, 'draft');
+    assert.equal((await listEvents()).length, 0);
   });
 
-  await t.test('Build 6 Static Server: Serves index.html, event.html, css, and js modules', async () => {
-    const repo = createMemoryRepository();
-    const paymentGateway = createMockPaymentGateway();
-    const server = buildServer({ repo, paymentGateway });
+  await t.test('Build 7 Static Server: Serves all HTML pages, CSS, and JS modules', async () => {
+    const paths = [
+      { path: '/', type: 'text/html', match: 'Discover Upcoming Events' },
+      { path: '/event.html', type: 'text/html', match: 'Select a Ticket Tier' },
+      { path: '/login.html', type: 'text/html', match: 'Create an account' },
+      { path: '/tickets.html', type: 'text/html', match: 'My Tickets' },
+      { path: '/organizer.html', type: 'text/html', match: 'Organizer Dashboard' },
+      { path: '/css/styles.css', type: 'text/css' },
+      { path: '/js/ui.js', type: 'application/javascript' },
+      { path: '/js/session.js', type: 'application/javascript' },
+      { path: '/js/api.js', type: 'application/javascript' },
+      { path: '/js/pages/home.js', type: 'application/javascript' },
+      { path: '/js/pages/event.js', type: 'application/javascript' },
+      { path: '/js/pages/login.js', type: 'application/javascript' },
+      { path: '/js/pages/tickets.js', type: 'application/javascript' },
+      { path: '/js/pages/organizer.js', type: 'application/javascript' },
+    ];
 
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-
-    try {
-      // 1. Root index.html
-      const rootRes = await requestStatic(server, '/');
-      assert.equal(rootRes.statusCode, 200);
-      assert.ok(rootRes.contentType.includes('text/html'));
-      assert.ok(rootRes.body.includes('Discover Upcoming Events'));
-
-      // 2. event.html
-      const eventRes = await requestStatic(server, '/event.html');
-      assert.equal(eventRes.statusCode, 200);
-      assert.ok(eventRes.contentType.includes('text/html'));
-      assert.ok(eventRes.body.includes('Select a Ticket Tier'));
-
-      // 3. CSS styles
-      const cssRes = await requestStatic(server, '/css/styles.css');
-      assert.equal(cssRes.statusCode, 200);
-      assert.ok(cssRes.contentType.includes('text/css'));
-
-      // 4. JS modules
-      const uiJsRes = await requestStatic(server, '/js/ui.js');
-      assert.equal(uiJsRes.statusCode, 200);
-      assert.ok(uiJsRes.contentType.includes('application/javascript'));
-
-      const apiJsRes = await requestStatic(server, '/js/api.js');
-      assert.equal(apiJsRes.statusCode, 200);
-
-      const homeJsRes = await requestStatic(server, '/js/pages/home.js');
-      assert.equal(homeJsRes.statusCode, 200);
-
-      const eventJsRes = await requestStatic(server, '/js/pages/event.js');
-      assert.equal(eventJsRes.statusCode, 200);
-    } finally {
-      await new Promise((resolve) => server.close(resolve));
+    for (const item of paths) {
+      const res = await requestStatic(server, item.path);
+      assert.equal(res.statusCode, 200, `Expected 200 for ${item.path}`);
+      assert.ok(res.contentType.includes(item.type), `Expected ${item.type} for ${item.path}`);
+      if (item.match) {
+        assert.ok(res.body.includes(item.match), `Expected "${item.match}" in ${item.path}`);
+      }
     }
   });
 });

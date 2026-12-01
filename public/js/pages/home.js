@@ -1,8 +1,8 @@
-// Home page script: handles browsing, filtering, and sorting events.
+// Home page script: handles browsing, filtering, and sorting events from the live API.
 // Uses ui.el exclusively for DOM construction (no innerHTML).
 
 import { listEvents } from '../api.js';
-import { el, formatMoney, formatDate } from '../ui.js';
+import { el, formatDate, formatMoney, initAuthNav } from '../ui.js';
 
 const searchInput = document.getElementById('search-input');
 const cityFilter = document.getElementById('city-filter');
@@ -10,6 +10,20 @@ const maxPriceInput = document.getElementById('max-price-input');
 const sortSelect = document.getElementById('sort-select');
 const resetBtn = document.getElementById('reset-filters-btn');
 const container = document.getElementById('events-container');
+
+function syncCityOptions(events) {
+  if (!cityFilter) return;
+  const current = cityFilter.value;
+  const known = new Set(Array.from(cityFilter.options).map((opt) => opt.value.toLowerCase()));
+
+  for (const evt of events) {
+    if (evt.city && !known.has(evt.city.toLowerCase())) {
+      known.add(evt.city.toLowerCase());
+      cityFilter.appendChild(el('option', { value: evt.city }, evt.city));
+    }
+  }
+  cityFilter.value = current;
+}
 
 async function renderEvents() {
   if (!container) return;
@@ -36,6 +50,7 @@ async function renderEvents() {
 
   try {
     const events = await listEvents(criteria, sortBy);
+    syncCityOptions(events);
     container.textContent = '';
 
     if (events.length === 0) {
@@ -43,7 +58,7 @@ async function renderEvents() {
         'div',
         { className: 'empty-state' },
         el('h3', {}, 'No events found'),
-        el('p', {}, 'Try adjusting your search criteria or resetting the filters.')
+        el('p', {}, 'Try adjusting your search criteria, resetting the filters, or creating an event as an organizer.')
       );
       container.appendChild(emptyState);
       return;
@@ -119,7 +134,6 @@ async function renderEvents() {
   }
 }
 
-// Event listeners for debounced search and immediate filter changes
 let debounceTimer;
 searchInput?.addEventListener('input', () => {
   clearTimeout(debounceTimer);
@@ -141,5 +155,5 @@ resetBtn?.addEventListener('click', () => {
   renderEvents();
 });
 
-// Initial load
+initAuthNav({ activePage: 'home' });
 renderEvents();

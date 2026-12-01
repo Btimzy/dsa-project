@@ -16,7 +16,7 @@ function requestApi(server, { method = 'GET', path, headers = {}, body = null })
         method,
         headers: {
           ...headers,
-          ...(body ? { 'Content-Type': 'application/json' } : {}),
+          ...(body !== null ? { 'Content-Type': 'application/json' } : {}),
         },
       },
       (res) => {
@@ -48,7 +48,7 @@ function requestApi(server, { method = 'GET', path, headers = {}, body = null })
   });
 }
 
-test('Build 4 REST API - End-to-end integration tests', async (t) => {
+test('Build 4/7 REST API - End-to-end integration tests with Bearer Auth', async (t) => {
   const repo = createMemoryRepository();
   const paymentGateway = createMockPaymentGateway();
   const server = buildServer({ repo, paymentGateway });
@@ -59,25 +59,54 @@ test('Build 4 REST API - End-to-end integration tests', async (t) => {
     await new Promise((resolve) => server.close(resolve));
   });
 
+  // Register authenticated users via /api/auth/signup
+  const orgRes = await requestApi(server, {
+    method: 'POST',
+    path: '/api/auth/signup',
+    body: { email: 'org1@example.com', password: 'Password123!', role: 'organizer' },
+  });
+  const orgToken = orgRes.json.token;
+
+  const adaRes = await requestApi(server, {
+    method: 'POST',
+    path: '/api/auth/signup',
+    body: { email: 'ada@example.com', password: 'Password123!', role: 'attendee' },
+  });
+  const adaToken = adaRes.json.token;
+
+  const bayoRes = await requestApi(server, {
+    method: 'POST',
+    path: '/api/auth/signup',
+    body: { email: 'bayo@example.com', password: 'Password123!', role: 'attendee' },
+  });
+  const bayoToken = bayoRes.json.token;
+
+  const attackerRes = await requestApi(server, {
+    method: 'POST',
+    path: '/api/auth/signup',
+    body: { email: 'attacker@example.com', password: 'Password123!', role: 'attendee' },
+  });
+  const attackerToken = attackerRes.json.token;
+
   let createdEventId;
   let createdTierId;
   let bookingReference;
 
   await t.test('S02 API: Organizer creates event - saved as draft with new id, not on public list', async () => {
-    // 1. Missing x-user-id returns 401
+    // 1. Missing Bearer token returns 401 UNAUTHENTICATED
     const unauth = await requestApi(server, {
       method: 'POST',
       path: '/api/events',
       body: { title: 'Lagos Tech Fest', city: 'Lagos', startsAt: '2026-11-20T18:00:00Z' },
     });
     assert.equal(unauth.statusCode, 401);
-    assert.equal(unauth.json.error.code, 'UNAUTHORIZED');
+    assert.equal(unauth.json.error.code, 'UNAUTHENTICATED');
 
     // 2. Validation error on missing title
     const invalid = await requestApi(server, {
       method: 'POST',
       path: '/api/events',
-      headers: { 'x-user-id': 'org_1' },
+      headers: { Authorization: `Bearer ${orgToken}` },
       body: { title: '', city: 'Lagos', startsAt: '2026-11-20T18:00:00Z' },
     });
     assert.equal(invalid.statusCode, 400);
@@ -87,7 +116,7 @@ test('Build 4 REST API - End-to-end integration tests', async (t) => {
     const res = await requestApi(server, {
       method: 'POST',
       path: '/api/events',
-      headers: { 'x-user-id': 'org_1' },
+      headers: { Authorization: `Bearer ${orgToken}` },
       body: {
         title: 'Lagos Tech Fest',
         city: 'Lagos',
@@ -98,7 +127,7 @@ test('Build 4 REST API - End-to-end integration tests', async (t) => {
     assert.equal(res.statusCode, 201);
     assert.ok(res.json.id);
     assert.equal(res.json.status, 'draft');
-    assert.equal(res.json.organizerId, 'org_1');
+    assert.equal(res.json.organizerId, orgRes.json.user.id);
     createdEventId = res.json.id;
 
     // Draft is not visible on public list
@@ -112,7 +141,7 @@ test('Build 4 REST API - End-to-end integration tests', async (t) => {
     const notFound = await requestApi(server, {
       method: 'POST',
       path: '/api/events/non-existent-id/tiers',
-      headers: { 'x-user-id': 'org_1' },
+      headers: { Authorization: `Bearer ${orgToken}` },
       body: { name: 'VIP', priceCents: 100000, capacity: 50 },
     });
     assert.equal(notFound.statusCode, 404);
@@ -122,7 +151,7 @@ test('Build 4 REST API - End-to-end integration tests', async (t) => {
     const badCapacity = await requestApi(server, {
       method: 'POST',
       path: `/api/events/${createdEventId}/tiers`,
-      headers: { 'x-user-id': 'org_1' },
+      headers: { Authorization: `Bearer ${orgToken}` },
       body: { name: 'VIP', priceCents: 100000, capacity: 0 },
     });
     assert.equal(badCapacity.statusCode, 400);
@@ -132,7 +161,7 @@ test('Build 4 REST API - End-to-end integration tests', async (t) => {
     const res = await requestApi(server, {
       method: 'POST',
       path: `/api/events/${createdEventId}/tiers`,
-      headers: { 'x-user-id': 'org_1' },
+      headers: { Authorization: `Bearer ${orgToken}` },
       body: { name: 'General', priceCents: 500_000, capacity: 3 },
     });
     assert.equal(res.statusCode, 201);
@@ -143,17 +172,17 @@ test('Build 4 REST API - End-to-end integration tests', async (t) => {
   });
 
   await t.test('S04 API: Publish and unpublish event', async () => {
-    // 1. Publishing an event with no tiers throws INVALID_STATE (tested with fresh event)
+    // 1. Publishing an event with no tiers throws INVALID_STATE
     const emptyEvent = await requestApi(server, {
       method: 'POST',
       path: '/api/events',
-      headers: { 'x-user-id': 'org_1' },
+      headers: { Authorization: `Bearer ${orgToken}` },
       body: { title: 'Empty Event', city: 'Abuja', startsAt: '2026-12-01T10:00:00Z' },
     });
     const emptyPublish = await requestApi(server, {
       method: 'POST',
       path: `/api/events/${emptyEvent.json.id}/publish`,
-      headers: { 'x-user-id': 'org_1' },
+      headers: { Authorization: `Bearer ${orgToken}` },
     });
     assert.equal(emptyPublish.statusCode, 409);
     assert.equal(emptyPublish.json.error.code, 'INVALID_STATE');
@@ -162,7 +191,7 @@ test('Build 4 REST API - End-to-end integration tests', async (t) => {
     const pub = await requestApi(server, {
       method: 'POST',
       path: `/api/events/${createdEventId}/publish`,
-      headers: { 'x-user-id': 'org_1' },
+      headers: { Authorization: `Bearer ${orgToken}` },
     });
     assert.equal(pub.statusCode, 200);
     assert.equal(pub.json.status, 'published');
@@ -175,7 +204,6 @@ test('Build 4 REST API - End-to-end integration tests', async (t) => {
   });
 
   await t.test('S05 API: Search, filter, and sort events via query parameters', async () => {
-    // Filter by city
     const lagosOnly = await requestApi(server, { method: 'GET', path: '/api/events?city=lagos' });
     assert.equal(lagosOnly.statusCode, 200);
     assert.equal(lagosOnly.json.length, 1);
@@ -184,33 +212,29 @@ test('Build 4 REST API - End-to-end integration tests', async (t) => {
     assert.equal(abujaOnly.statusCode, 200);
     assert.equal(abujaOnly.json.length, 0);
 
-    // Filter by max price
     const cheapEvents = await requestApi(server, { method: 'GET', path: '/api/events?maxPriceCents=100' });
     assert.equal(cheapEvents.statusCode, 200);
     assert.equal(cheapEvents.json.length, 0);
 
-    // Invalid max price throws VALIDATION (400)
     const badPrice = await requestApi(server, { method: 'GET', path: '/api/events?maxPriceCents=invalid' });
     assert.equal(badPrice.statusCode, 400);
     assert.equal(badPrice.json.error.code, 'VALIDATION');
   });
 
   await t.test('S06 API: Book tickets', async () => {
-    // 1. Quantity validation (0 rejected)
     const zeroTickets = await requestApi(server, {
       method: 'POST',
       path: '/api/bookings',
-      headers: { 'x-user-id': 'attendee_ada' },
+      headers: { Authorization: `Bearer ${adaToken}` },
       body: { tierId: createdTierId, quantity: 0 },
     });
     assert.equal(zeroTickets.statusCode, 400);
     assert.equal(zeroTickets.json.error.code, 'VALIDATION');
 
-    // 2. Book 2 tickets (capacity 3 -> 1 left)
     const booking = await requestApi(server, {
       method: 'POST',
       path: '/api/bookings',
-      headers: { 'x-user-id': 'attendee_ada' },
+      headers: { Authorization: `Bearer ${adaToken}` },
       body: { tierId: createdTierId, quantity: 2 },
     });
     assert.equal(booking.statusCode, 201);
@@ -220,11 +244,10 @@ test('Build 4 REST API - End-to-end integration tests', async (t) => {
     assert.ok(booking.json.reference);
     bookingReference = booking.json.reference;
 
-    // 3. Try to book 2 more (only 1 left) -> 409 SOLD_OUT
     const soldOut = await requestApi(server, {
       method: 'POST',
       path: '/api/bookings',
-      headers: { 'x-user-id': 'attendee_bayo' },
+      headers: { Authorization: `Bearer ${bayoToken}` },
       body: { tierId: createdTierId, quantity: 2 },
     });
     assert.equal(soldOut.statusCode, 409);
@@ -232,35 +255,31 @@ test('Build 4 REST API - End-to-end integration tests', async (t) => {
   });
 
   await t.test('S07 API: Mock payment for booking', async () => {
-    // 1. Caller not authorized (different user attempts to pay)
     const wrongUser = await requestApi(server, {
       method: 'POST',
       path: `/api/bookings/${bookingReference}/pay`,
-      headers: { 'x-user-id': 'attacker_user' },
+      headers: { Authorization: `Bearer ${attackerToken}` },
       body: { shouldDecline: false },
     });
     assert.equal(wrongUser.statusCode, 403);
     assert.equal(wrongUser.json.error.code, 'FORBIDDEN');
 
-    // 2. Mock payment declined -> 402 PAYMENT_DECLINED, booking remains pending
     const declined = await requestApi(server, {
       method: 'POST',
       path: `/api/bookings/${bookingReference}/pay`,
-      headers: { 'x-user-id': 'attendee_ada' },
+      headers: { Authorization: `Bearer ${adaToken}` },
       body: { shouldDecline: true, declineReason: 'Card expired' },
     });
     assert.equal(declined.statusCode, 402);
     assert.equal(declined.json.error.code, 'PAYMENT_DECLINED');
 
-    // Verify booking is still pending in repository
     const pendingBooking = await repo.findBookingByReference(bookingReference);
     assert.equal(pendingBooking.status, 'pending');
 
-    // 3. Valid payment succeeds -> 200 OK, status = paid
     const paidRes = await requestApi(server, {
       method: 'POST',
       path: `/api/bookings/${bookingReference}/pay`,
-      headers: { 'x-user-id': 'attendee_ada' },
+      headers: { Authorization: `Bearer ${adaToken}` },
       body: { shouldDecline: false },
     });
     assert.equal(paidRes.statusCode, 200);
@@ -268,52 +287,47 @@ test('Build 4 REST API - End-to-end integration tests', async (t) => {
     assert.ok(paidRes.json.payment.transactionId);
     assert.equal(paidRes.json.booking.reference, bookingReference);
 
-    // 4. Paying again is rejected (card charged only once) -> 409 INVALID_TRANSITION
     const payAgain = await requestApi(server, {
       method: 'POST',
       path: `/api/bookings/${bookingReference}/pay`,
-      headers: { 'x-user-id': 'attendee_ada' },
+      headers: { Authorization: `Bearer ${adaToken}` },
       body: { shouldDecline: false },
     });
     assert.equal(payAgain.statusCode, 409);
     assert.equal(payAgain.json.error.code, 'INVALID_TRANSITION');
   });
 
-  await t.test('Build 4 API: Cancel unpaid booking and refuse paying cancelled bookings', async () => {
-    // 1. Create a second booking for attendee_bayo (1 ticket)
+  await t.test('Build 4/7 API: Cancel unpaid booking and refuse paying cancelled bookings', async () => {
     const bayoBooking = await requestApi(server, {
       method: 'POST',
       path: '/api/bookings',
-      headers: { 'x-user-id': 'attendee_bayo' },
+      headers: { Authorization: `Bearer ${bayoToken}` },
       body: { tierId: createdTierId, quantity: 1 },
     });
     assert.equal(bayoBooking.statusCode, 201);
     const bayoRef = bayoBooking.json.reference;
 
-    // 2. Cancel unpaid booking -> 200 OK, status = cancelled, releases seat
     const cancelRes = await requestApi(server, {
       method: 'POST',
       path: `/api/bookings/${bayoRef}/cancel`,
-      headers: { 'x-user-id': 'attendee_bayo' },
+      headers: { Authorization: `Bearer ${bayoToken}` },
     });
     assert.equal(cancelRes.statusCode, 200);
     assert.equal(cancelRes.json.status, 'cancelled');
 
-    // 3. Trying to pay for cancelled booking is rejected with INVALID_TRANSITION
     const payCancelled = await requestApi(server, {
       method: 'POST',
       path: `/api/bookings/${bayoRef}/pay`,
-      headers: { 'x-user-id': 'attendee_bayo' },
+      headers: { Authorization: `Bearer ${bayoToken}` },
       body: { shouldDecline: false },
     });
     assert.equal(payCancelled.statusCode, 409);
     assert.equal(payCancelled.json.error.code, 'INVALID_TRANSITION');
 
-    // 4. Paid booking cannot be cancelled via unpaid cancel endpoint
     const cancelPaid = await requestApi(server, {
       method: 'POST',
       path: `/api/bookings/${bookingReference}/cancel`,
-      headers: { 'x-user-id': 'attendee_ada' },
+      headers: { Authorization: `Bearer ${adaToken}` },
     });
     assert.equal(cancelPaid.statusCode, 409);
     assert.equal(cancelPaid.json.error.code, 'INVALID_STATE');

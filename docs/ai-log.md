@@ -3,6 +3,13 @@
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
 
+## Build 7
+
+### Prompt 1: Login, roles and a connected app
+- **What I asked:** Implement Build 7: `src/lib/password.js` (scrypt with random salt and `timingSafeEqual`), `src/lib/token.js` (HS256 JWT checking `alg === 'HS256'`, expiry, env secret), `src/services/authService.js` and `src/routes/auth.js` (`/api/auth/signup`, `/api/auth/login`, `/api/auth/me` with `EMAIL_TAKEN` and uniform `INVALID_CREDENTIALS`), `src/http/guards.js` (`requireUser`, `requireRole`) replacing `x-user-id` with Bearer tokens, ownership checks across events and bookings, connected frontend (`public/js/session.js`, `public/js/api.js` using `fetch`, `login.html`, `tickets.html`, `organizer.html`), and auth/RBAC/isolation tests.
+- **What came back:** Complete password/token authentication stack, role and ownership enforcement in services and HTTP routes, connected multi-page frontend with loading and error states, and comprehensive unit, API, and connected-client test suites.
+- **What was wrong (or "nothing"):** Prompt item 4 mentioned `NOT_FOUND` for reading another attendee's booking while S13 acceptance criteria specify `FORBIDDEN`; kept `FORBIDDEN` (HTTP 403) to match S13 and existing API contracts. Also fixed `signToken()` not to clamp negative `expiresInSeconds` to 0 so expired test tokens carry a past `exp` timestamp, and updated `scripts/seed.js` so seeded users receive valid `scrypt` password hashes.
+
 ## Build 6
 
 ### Prompt 1: Frontend on mock data

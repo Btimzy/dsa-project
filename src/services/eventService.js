@@ -70,11 +70,14 @@ export class EventService {
   }
 
   async addTier(organizerId, eventId, input = {}) {
-    requireText(organizerId, 'Organizer ID');
+    const cleanOrganizerId = requireText(organizerId, 'Organizer ID');
     const cleanEventId = requireText(eventId, 'Event ID');
     const event = await this.#repo.findEventById(cleanEventId);
     if (!event) {
       throw new DomainError('NOT_FOUND', `Event ${cleanEventId} not found`);
+    }
+    if (event.organizerId !== cleanOrganizerId) {
+      throw new DomainError('FORBIDDEN', 'You can only add tiers to your own events');
     }
 
     const { name, priceCents, capacity } = input || {};
@@ -99,12 +102,61 @@ export class EventService {
     return savedTier;
   }
 
-  async publishEvent(organizerId, eventId) {
-    requireText(organizerId, 'Organizer ID');
+  async updateEvent(organizerId, eventId, input = {}) {
+    const cleanOrganizerId = requireText(organizerId, 'Organizer ID');
     const cleanEventId = requireText(eventId, 'Event ID');
     const event = await this.#repo.findEventById(cleanEventId);
     if (!event) {
       throw new DomainError('NOT_FOUND', `Event ${cleanEventId} not found`);
+    }
+    if (event.organizerId !== cleanOrganizerId) {
+      throw new DomainError('FORBIDDEN', 'You can only edit your own events');
+    }
+
+    const partial = {};
+    if (input.title !== undefined) {
+      partial.title = requireText(input.title, 'Title');
+    }
+    if (input.city !== undefined) {
+      partial.city = requireText(input.city, 'City');
+    }
+    if (input.venue !== undefined) {
+      if (typeof input.venue !== 'string') {
+        throw new DomainError('VALIDATION', 'Venue must be a string');
+      }
+      partial.venue = input.venue.trim();
+    }
+    if (input.startsAt !== undefined) {
+      if (
+        !(
+          typeof input.startsAt === 'string' ||
+          (typeof input.startsAt === 'number' && Number.isFinite(input.startsAt)) ||
+          input.startsAt instanceof Date
+        )
+      ) {
+        throw new DomainError('VALIDATION', 'startsAt must be a valid date');
+      }
+      const date = input.startsAt instanceof Date
+        ? new Date(input.startsAt.getTime())
+        : new Date(input.startsAt);
+      if (Number.isNaN(date.getTime())) {
+        throw new DomainError('VALIDATION', 'startsAt must be a valid date');
+      }
+      partial.startsAt = date.toISOString();
+    }
+
+    return this.#repo.updateEvent(event.id, partial);
+  }
+
+  async publishEvent(organizerId, eventId) {
+    const cleanOrganizerId = requireText(organizerId, 'Organizer ID');
+    const cleanEventId = requireText(eventId, 'Event ID');
+    const event = await this.#repo.findEventById(cleanEventId);
+    if (!event) {
+      throw new DomainError('NOT_FOUND', `Event ${cleanEventId} not found`);
+    }
+    if (event.organizerId !== cleanOrganizerId) {
+      throw new DomainError('FORBIDDEN', 'You can only publish your own events');
     }
 
     const tiers = await this.#repo.findTiersByEventId(cleanEventId);
@@ -116,24 +168,104 @@ export class EventService {
   }
 
   async unpublishEvent(organizerId, eventId) {
-    requireText(organizerId, 'Organizer ID');
+    const cleanOrganizerId = requireText(organizerId, 'Organizer ID');
     const cleanEventId = requireText(eventId, 'Event ID');
     const event = await this.#repo.findEventById(cleanEventId);
     if (!event) {
       throw new DomainError('NOT_FOUND', `Event ${cleanEventId} not found`);
+    }
+    if (event.organizerId !== cleanOrganizerId) {
+      throw new DomainError('FORBIDDEN', 'You can only unpublish your own events');
     }
 
     return this.#repo.updateEvent(event.id, { status: 'draft' });
   }
 
-  async getEventById(eventId) {
+  async getEventById(eventId, { requesterId = null } = {}) {
     const cleanEventId = requireText(eventId, 'Event ID');
     const event = await this.#repo.findEventById(cleanEventId);
     if (!event) {
       throw new DomainError('NOT_FOUND', `Event ${cleanEventId} not found`);
     }
-    const tiers = await this.#repo.findTiersByEventId(cleanEventId);
+    if (event.status !== 'published' && event.organizerId !== requesterId) {
+      throw new DomainError('NOT_FOUND', `Event ${cleanEventId} not found`);
+    }
+    const tiers = (await this.#repo.findTiersByEventId(cleanEventId)).map((tier) => ({
+      ...tier,
+      seatsLeft: Math.max(0, tier.capacity - tier.sold),
+    }));
     return { ...event, tiers };
+  }
+
+  async listOrganizerEvents(organizerId) {
+    const cleanOrganizerId = requireText(organizerId, 'Organizer ID');
+    const events = await this.#repo.listEvents();
+    const owned = [];
+
+    for (const event of events) {
+      if (event.organizerId !== cleanOrganizerId) {
+        continue;
+      }
+
+      const tiers = (await this.#repo.findTiersByEventId(event.id)).map((tier) => ({
+        ...tier,
+        seatsLeft: Math.max(0, tier.capacity - tier.sold),
+      }));
+
+      let minPriceCents = null;
+      let totalCapacity = 0;
+      let totalSold = 0;
+      for (const tier of tiers) {
+        if (minPriceCents === null || tier.priceCents < minPriceCents) {
+          minPriceCents = tier.priceCents;
+        }
+        totalCapacity += tier.capacity;
+        totalSold += tier.sold;
+      }
+
+      owned.push({
+        ...event,
+        tiers,
+        tierCount: tiers.length,
+        minPriceCents,
+        totalCapacity,
+        totalSold,
+        seatsLeft: Math.max(0, totalCapacity - totalSold),
+      });
+    }
+
+    return owned;
+  }
+
+  async listEventBookings(organizerId, eventId) {
+    const cleanOrganizerId = requireText(organizerId, 'Organizer ID');
+    const cleanEventId = requireText(eventId, 'Event ID');
+
+    const event = await this.#repo.findEventById(cleanEventId);
+    if (!event) {
+      throw new DomainError('NOT_FOUND', `Event ${cleanEventId} not found`);
+    }
+    if (event.organizerId !== cleanOrganizerId) {
+      throw new DomainError('FORBIDDEN', 'You can only view bookings for your own events');
+    }
+
+    const tiers = await this.#repo.findTiersByEventId(cleanEventId);
+    const tierById = new Map(tiers.map((t) => [t.id, t]));
+    const bookings = await this.#repo.listBookingsByEvent(cleanEventId);
+
+    const enriched = [];
+    for (const booking of bookings) {
+      const tier = tierById.get(booking.tierId);
+      const user = typeof this.#repo.findUserById === 'function'
+        ? await this.#repo.findUserById(booking.userId)
+        : null;
+      enriched.push({
+        ...booking,
+        tierName: tier ? tier.name : 'Unknown Tier',
+        attendeeEmail: user ? user.email : null,
+      });
+    }
+    return enriched;
   }
 
   async listEventSummaries(criteria = {}, sortBy = 'date', { publishedOnly = true } = {}) {

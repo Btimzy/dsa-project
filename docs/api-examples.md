@@ -1,16 +1,60 @@
 # API Examples & curl Reference
 
-All endpoints accept and return JSON. Until Build 7, the caller is identified by the `x-user-id` HTTP header.
+All endpoints accept and return JSON. Protected routes authenticate the caller via `Authorization: Bearer <token>` returned by `/api/auth/signup` or `/api/auth/login`.
 
 ---
 
-### 1. Create Event
+### 0. Sign Up & Log In
+
+**Sign Up (`POST /api/auth/signup`):**
+```bash
+curl -X POST http://localhost:3000/api/auth/signup \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "organizer@lagostech.com",
+    "password": "Password123!",
+    "role": "organizer"
+  }'
+```
+
+**Response (`201 Created`):**
+```json
+{
+  "user": {
+    "id": "e4c84a2b-3129-45e6-993d-49d685fa6901",
+    "email": "organizer@lagostech.com",
+    "role": "organizer",
+    "createdAt": "2026-10-28T14:00:00.000Z"
+  },
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+**Log In (`POST /api/auth/login`):**
+```bash
+curl -X POST http://localhost:3000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "organizer@lagostech.com",
+    "password": "Password123!"
+  }'
+```
+
+**Current User (`GET /api/auth/me`):**
+```bash
+curl http://localhost:3000/api/auth/me \
+  -H "Authorization: Bearer <TOKEN>"
+```
+
+---
+
+### 1. Create Event (Organizer)
 
 **Request:**
 ```bash
 curl -X POST http://localhost:3000/api/events \
   -H "Content-Type: application/json" \
-  -H "x-user-id: org_001" \
+  -H "Authorization: Bearer <ORG_TOKEN>" \
   -d '{
     "title": "Lagos Tech Fest 2026",
     "city": "Lagos",
@@ -36,13 +80,13 @@ curl -X POST http://localhost:3000/api/events \
 
 ---
 
-### 2. Add Ticket Tier
+### 2. Add Ticket Tier (Organizer Owner)
 
 **Request:**
 ```bash
 curl -X POST http://localhost:3000/api/events/e4c84a2b-3129-45e6-993d-49d685fa6901/tiers \
   -H "Content-Type: application/json" \
-  -H "x-user-id: org_001" \
+  -H "Authorization: Bearer <ORG_TOKEN>" \
   -d '{
     "name": "General Admission",
     "priceCents": 500000,
@@ -65,170 +109,85 @@ curl -X POST http://localhost:3000/api/events/e4c84a2b-3129-45e6-993d-49d685fa69
 
 ---
 
-### 3. Publish Event
+### 3. Publish / Unpublish Event (Organizer Owner)
 
-**Request:**
+**Publish:**
 ```bash
 curl -X POST http://localhost:3000/api/events/e4c84a2b-3129-45e6-993d-49d685fa6901/publish \
-  -H "x-user-id: org_001"
+  -H "Authorization: Bearer <ORG_TOKEN>"
 ```
 
-**Response (`200 OK`):**
-```json
-{
-  "id": "e4c84a2b-3129-45e6-993d-49d685fa6901",
-  "organizerId": "org_001",
-  "title": "Lagos Tech Fest 2026",
-  "city": "Lagos",
-  "venue": "Landmark Centre",
-  "startsAt": "2026-11-20T18:00:00.000Z",
-  "status": "published",
-  "tierIds": [
-    "787bb715-cfef-4c6e-82d2-43bbdcb06579"
-  ]
-}
+**Unpublish:**
+```bash
+curl -X POST http://localhost:3000/api/events/e4c84a2b-3129-45e6-993d-49d685fa6901/unpublish \
+  -H "Authorization: Bearer <ORG_TOKEN>"
 ```
 
 ---
 
-### 4. Search, Filter, and Sort Events
+### 4. Search, Filter, and View Events (Public)
 
-**Request:**
+**Search:**
 ```bash
 curl "http://localhost:3000/api/events?q=Lagos&city=Lagos&maxPriceCents=600000&sortBy=date"
 ```
 
-**Response (`200 OK`):**
-```json
-[
-  {
-    "id": "e4c84a2b-3129-45e6-993d-49d685fa6901",
-    "organizerId": "org_001",
-    "title": "Lagos Tech Fest 2026",
-    "city": "Lagos",
-    "venue": "Landmark Centre",
-    "startsAt": "2026-11-20T18:00:00.000Z",
-    "status": "published",
-    "tierCount": 1,
-    "minPriceCents": 500000,
-    "seatsLeft": 100,
-    "totalCapacity": 100,
-    "totalSold": 0
-  }
-]
+**Single Event with Tiers:**
+```bash
+curl "http://localhost:3000/api/events/e4c84a2b-3129-45e6-993d-49d685fa6901"
 ```
 
 ---
 
-### 5. Book Tickets
+### 5. Book Tickets & View Own Bookings (Attendee)
 
-**Request:**
+**Create Booking:**
 ```bash
 curl -X POST http://localhost:3000/api/bookings \
   -H "Content-Type: application/json" \
-  -H "x-user-id: attendee_42" \
+  -H "Authorization: Bearer <ATTENDEE_TOKEN>" \
   -d '{
     "tierId": "787bb715-cfef-4c6e-82d2-43bbdcb06579",
     "quantity": 2
   }'
 ```
 
-**Response (`201 Created`):**
-```json
-{
-  "id": "c138fd90-1c5e-4404-8b65-0210eb704ba4",
-  "reference": "8M4KF79T",
-  "userId": "attendee_42",
-  "tierId": "787bb715-cfef-4c6e-82d2-43bbdcb06579",
-  "eventId": "e4c84a2b-3129-45e6-993d-49d685fa6901",
-  "quantity": 2,
-  "amountCents": 1000000,
-  "status": "pending",
-  "createdAt": "2026-10-28T14:05:00.000Z"
-}
+**List My Own Bookings:**
+```bash
+curl http://localhost:3000/api/bookings \
+  -H "Authorization: Bearer <ATTENDEE_TOKEN>"
 ```
 
 ---
 
 ### 6. Pay for Booking (Simulated Mock Payment)
 
-**Request (Successful Payment):**
+**Successful Payment:**
 ```bash
 curl -X POST http://localhost:3000/api/bookings/8M4KF79T/pay \
   -H "Content-Type: application/json" \
-  -H "x-user-id: attendee_42" \
+  -H "Authorization: Bearer <ATTENDEE_TOKEN>" \
   -d '{
     "shouldDecline": false
   }'
 ```
 
-**Response (`200 OK`):**
-```json
-{
-  "booking": {
-    "id": "c138fd90-1c5e-4404-8b65-0210eb704ba4",
-    "reference": "8M4KF79T",
-    "userId": "attendee_42",
-    "tierId": "787bb715-cfef-4c6e-82d2-43bbdcb06579",
-    "eventId": "e4c84a2b-3129-45e6-993d-49d685fa6901",
-    "quantity": 2,
-    "amountCents": 1000000,
-    "status": "paid",
-    "paidAt": "2026-10-28T14:06:00.000Z",
-    "transactionId": "txn_1793203560000_3x8a9c"
-  },
-  "payment": {
-    "success": true,
-    "transactionId": "txn_1793203560000_3x8a9c",
-    "amountCents": 1000000,
-    "currency": "kobo",
-    "chargedAt": "2026-10-28T14:06:00.000Z"
-  }
-}
-```
-
-**Request (Declined Payment):**
+**Declined Payment (`402 Payment Required`):**
 ```bash
 curl -X POST http://localhost:3000/api/bookings/8M4KF79T/pay \
   -H "Content-Type: application/json" \
-  -H "x-user-id: attendee_42" \
+  -H "Authorization: Bearer <ATTENDEE_TOKEN>" \
   -d '{
     "shouldDecline": true,
     "declineReason": "Insufficient funds"
   }'
 ```
 
-**Response (`402 Payment Required`):**
-```json
-{
-  "error": {
-    "code": "PAYMENT_DECLINED",
-    "message": "Insufficient funds"
-  }
-}
-```
-
 ---
 
 ### 7. Cancel Unpaid Booking
 
-**Request:**
 ```bash
 curl -X POST http://localhost:3000/api/bookings/8M4KF79T/cancel \
-  -H "x-user-id: attendee_42"
-```
-
-**Response (`200 OK`):**
-```json
-{
-  "id": "c138fd90-1c5e-4404-8b65-0210eb704ba4",
-  "reference": "8M4KF79T",
-  "userId": "attendee_42",
-  "tierId": "787bb715-cfef-4c6e-82d2-43bbdcb06579",
-  "eventId": "e4c84a2b-3129-45e6-993d-49d685fa6901",
-  "quantity": 2,
-  "amountCents": 1000000,
-  "status": "cancelled",
-  "cancelledAt": "2026-10-28T14:07:00.000Z"
-}
+  -H "Authorization: Bearer <ATTENDEE_TOKEN>"
 ```

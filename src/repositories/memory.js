@@ -2,10 +2,61 @@
 // Services receive this repository instance as a dependency injection argument.
 
 export class MemoryRepository {
+  #users = new Map();
+  #usersByEmail = new Map();
+  #sessions = new Map();
   #events = new Map();
   #tiers = new Map();
   #bookings = new Map();
   #bookingsByReference = new Map();
+
+  // --- Users ---
+
+  async createUser(user) {
+    const clone = structuredClone(user);
+    clone.email = clone.email.toLowerCase();
+    this.#users.set(clone.id, clone);
+    this.#usersByEmail.set(clone.email, clone);
+    return structuredClone(clone);
+  }
+
+  async findUserById(id) {
+    const user = this.#users.get(id);
+    return user ? structuredClone(user) : null;
+  }
+
+  async findUserByEmail(email) {
+    if (typeof email !== 'string') return null;
+    const user = this.#usersByEmail.get(email.trim().toLowerCase());
+    return user ? structuredClone(user) : null;
+  }
+
+  async updateUser(id, partial) {
+    const user = this.#users.get(id);
+    if (!user) return null;
+    const updated = { ...user, ...partial, id: user.id };
+    updated.email = updated.email.toLowerCase();
+    this.#users.set(id, updated);
+    this.#usersByEmail.set(updated.email, updated);
+    return structuredClone(updated);
+  }
+
+  // --- Sessions ---
+
+  async createSession(session) {
+    const clone = structuredClone(session);
+    this.#sessions.set(clone.tokenHash, clone);
+    return structuredClone(clone);
+  }
+
+  async findSessionByTokenHash(tokenHash) {
+    const session = this.#sessions.get(tokenHash);
+    return session ? structuredClone(session) : null;
+  }
+
+  async deleteSessionByTokenHash(tokenHash) {
+    return this.#sessions.delete(tokenHash);
+  }
 
   // --- Events ---
 
@@ -98,7 +149,17 @@ export class MemoryRepository {
         results.push(structuredClone(booking));
       }
     }
-    return results;
+    return results.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  }
+
+  async listBookingsByEvent(eventId) {
+    const results = [];
+    for (const booking of this.#bookings.values()) {
+      if (booking.eventId === eventId) {
+        results.push(structuredClone(booking));
+      }
+    }
+    return results.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   }
 }
 

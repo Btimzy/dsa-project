@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Tickets - Event Ticketing and Booking</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-container">
+      <a href="index.html" class="brand-link">🎟️ Ticketa &mdash; Event Ticketing and Booking</a>
+      <nav id="nav-links" class="nav-links" aria-label="Main navigation"></nav>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <section class="page-hero">
+      <h1>My Tickets &amp; Bookings</h1>
+      <p>View your private reservations, complete pending payments, or cancel unpaid holds.</p>
+    </section>
+
+    <div id="tickets-error" class="alert alert-danger" style="display: none;" role="alert"></div>
+    <div id="tickets-status" class="alert alert-info" style="display: none;" aria-live="polite"></div>
+
+    <div id="tickets-container" class="tickets-list" aria-live="polite">
+      <div class="empty-state">
+        <p>Loading your tickets...</p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>&copy; 2026 Ticketa Capstone. Built with pure JavaScript (no frameworks).</p>
+  </footer>
+
+  <script type="module" src="js/pages/tickets.js"></script>
+</body>
+</html>

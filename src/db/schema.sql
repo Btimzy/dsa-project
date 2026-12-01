@@ -52,3 +52,4 @@ CREATE INDEX IF NOT EXISTS idx_events_status ON events(status);
 CREATE INDEX IF NOT EXISTS idx_tiers_event_id ON ticket_tiers(event_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_reference ON bookings(reference);
 CREATE INDEX IF NOT EXISTS idx_bookings_user_id ON bookings(user_id);
+CREATE INDEX IF NOT EXISTS idx_bookings_event_id ON bookings(event_id);

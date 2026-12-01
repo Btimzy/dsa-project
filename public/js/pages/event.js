@@ -1,17 +1,18 @@
-// Event details and booking page script.
+// Event details and booking page script (connected to live REST API).
 // Handles tier selection, quantity clamping (up to 10 or remaining seats),
-// seat hold countdown, payment processing, and retry on decline.
-// Exclusively uses textContent and DOM nodes via ui.el.
+// authentication prompt, seat hold countdown, payment processing, and retry on decline.
 
 import { getEvent, createBooking, pay, cancelBooking } from '../api.js';
-import { el, formatMoney, formatDate } from '../ui.js';
+import { getSessionUser } from '../session.js';
+import { el, formatMoney, formatDate, initAuthNav } from '../ui.js';
 
-// DOM elements
 const pageError = document.getElementById('page-error');
 const eventHeaderContainer = document.getElementById('event-header-container');
 const tiersSection = document.getElementById('tiers-section');
 const tiersContainer = document.getElementById('tiers-container');
 const bookingBoxContainer = document.getElementById('booking-box-container');
+const bookingAuthCallout = document.getElementById('booking-auth-callout');
+const bookingErrorAlert = document.getElementById('booking-error-alert');
 const quantityInput = document.getElementById('ticket-quantity');
 const selectedTierSummary = document.getElementById('selected-tier-summary');
 const proceedToCheckoutBtn = document.getElementById('proceed-to-checkout-btn');
@@ -42,8 +43,9 @@ const receiptTransactionId = document.getElementById('receipt-transaction-id');
 let currentEvent = null;
 let selectedTier = null;
 let currentBooking = null;
+let currentUser = null;
 let holdCountdownInterval = null;
-const HOLD_DURATION_SECONDS = 600; // 10 minutes hold
+const HOLD_DURATION_SECONDS = 600;
 
 function getEventIdFromUrl() {
   const params = new URLSearchParams(window.location.search);
@@ -64,11 +66,38 @@ function clearError() {
   }
 }
 
-// 1. Load and Render Event Details
+function updateBookingAuthNotice() {
+  if (!bookingAuthCallout) return;
+  bookingAuthCallout.textContent = '';
+
+  const user = currentUser || getSessionUser();
+  if (!user) {
+    const redirectTarget = encodeURIComponent(`event.html?id=${getEventIdFromUrl() || ''}`);
+    bookingAuthCallout.appendChild(
+      el('span', {}, 'Please ', el('a', { href: `login.html?redirect=${redirectTarget}` }, 'log in or sign up'), ' to reserve tickets.')
+    );
+    bookingAuthCallout.style.display = 'flex';
+  } else if (user.role === 'staff') {
+    bookingAuthCallout.textContent = 'Staff accounts cannot book tickets. Please sign in with an attendee account.';
+    bookingAuthCallout.style.display = 'flex';
+  } else {
+    bookingAuthCallout.style.display = 'none';
+  }
+}
+
 async function init() {
+  currentUser = await initAuthNav({
+    activePage: 'event',
+    onAuthChange: (user) => {
+      currentUser = user;
+      updateBookingAuthNotice();
+    },
+  });
+
   const eventId = getEventIdFromUrl();
   if (!eventId) {
     showError('No event specified. Please select an event from the catalog.');
+    eventHeaderContainer.textContent = '';
     tiersSection.style.display = 'none';
     return;
   }
@@ -78,7 +107,9 @@ async function init() {
     currentEvent = await getEvent(eventId);
     renderEventHeader(currentEvent);
     renderTiers(currentEvent.tiers || []);
+    updateBookingAuthNotice();
   } catch (err) {
+    eventHeaderContainer.textContent = '';
     showError(err.message || 'Failed to load event details.');
     tiersSection.style.display = 'none';
   }
@@ -123,7 +154,6 @@ function renderEventHeader(event) {
   eventHeaderContainer.appendChild(headerCard);
 }
 
-// 2. Render Tiers and Handle Sold-Out Rules
 function renderTiers(tiers) {
   tiersContainer.textContent = '';
 
@@ -134,7 +164,8 @@ function renderTiers(tiers) {
   }
 
   for (const tier of tiers) {
-    const isSoldOut = tier.seatsLeft <= 0;
+    const seatsLeft = tier.seatsLeft !== undefined ? tier.seatsLeft : Math.max(0, tier.capacity - tier.sold);
+    const isSoldOut = seatsLeft <= 0;
     const isSelected = selectedTier && selectedTier.id === tier.id;
 
     const tierCard = el('div', {
@@ -148,7 +179,7 @@ function renderTiers(tiers) {
       el('h3', { className: 'tier-name' }, tier.name),
       isSoldOut
         ? el('span', { className: 'badge badge-soldout' }, 'Sold out')
-        : el('span', { className: 'badge badge-available' }, `${tier.seatsLeft} seats left`)
+        : el('span', { className: 'badge badge-available' }, `${seatsLeft} seats left`)
     );
 
     const price = el(
@@ -173,7 +204,7 @@ function renderTiers(tiers) {
           {
             type: 'button',
             className: `btn ${isSelected ? 'btn-primary' : 'btn-secondary'}`,
-            onclick: () => selectTier(tier),
+            onclick: () => selectTier({ ...tier, seatsLeft }),
           },
           isSelected ? '✓ Selected' : 'Select Tier'
         );
@@ -186,28 +217,26 @@ function renderTiers(tiers) {
   }
 }
 
-// 3. Select Tier & Manage Quantity Bounds
 function selectTier(tier) {
   if (tier.seatsLeft <= 0) return;
 
   selectedTier = tier;
   renderTiers(currentEvent.tiers || []);
+  if (bookingErrorAlert) {
+    bookingErrorAlert.style.display = 'none';
+  }
 
-  // Calculate maximum allowed tickets: min(10, seatsLeft)
   const maxAllowed = Math.min(10, tier.seatsLeft);
   quantityInput.min = '1';
   quantityInput.max = String(maxAllowed);
 
   let currentVal = Number(quantityInput.value) || 1;
-  if (currentVal > maxAllowed) {
-    currentVal = maxAllowed;
-  }
-  if (currentVal < 1) {
-    currentVal = 1;
-  }
+  if (currentVal > maxAllowed) currentVal = maxAllowed;
+  if (currentVal < 1) currentVal = 1;
   quantityInput.value = String(currentVal);
 
   updateSummary();
+  updateBookingAuthNotice();
   bookingBoxContainer.style.display = 'block';
   bookingBoxContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
@@ -232,9 +261,9 @@ function updateSummary() {
 quantityInput?.addEventListener('input', updateSummary);
 quantityInput?.addEventListener('change', updateSummary);
 
-// 4. Proceed to Checkout & Create Booking
 proceedToCheckoutBtn?.addEventListener('click', async () => {
   if (!selectedTier) return;
+  bookingErrorAlert.style.display = 'none';
 
   const qty = Number(quantityInput.value);
   proceedToCheckoutBtn.disabled = true;
@@ -244,7 +273,6 @@ proceedToCheckoutBtn?.addEventListener('click', async () => {
     const booking = await createBooking(selectedTier.id, qty);
     currentBooking = booking;
 
-    // Transition UI to Checkout
     tiersSection.style.display = 'none';
     bookingBoxContainer.style.display = 'none';
 
@@ -259,13 +287,27 @@ proceedToCheckoutBtn?.addEventListener('click', async () => {
     startHoldCountdown(HOLD_DURATION_SECONDS);
     checkoutSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
-    alert(`Could not complete reservation: ${err.message}`);
+    if (err.code === 'UNAUTHENTICATED') {
+      const redirectTarget = encodeURIComponent(`event.html?id=${getEventIdFromUrl() || ''}`);
+      bookingErrorAlert.textContent = '';
+      bookingErrorAlert.appendChild(
+        el(
+          'span',
+          {},
+          'You must log in before booking tickets. ',
+          el('a', { href: `login.html?redirect=${redirectTarget}` }, 'Log in or sign up now')
+        )
+      );
+    } else {
+      bookingErrorAlert.textContent = `Could not complete reservation: ${err.message}`;
+    }
+    bookingErrorAlert.style.display = 'flex';
+  } finally {
     proceedToCheckoutBtn.disabled = false;
     proceedToCheckoutBtn.textContent = 'Proceed to Checkout';
   }
 });
 
-// 5. Seat Hold Countdown Timer
 function startHoldCountdown(durationSeconds) {
   clearInterval(holdCountdownInterval);
   let remaining = durationSeconds;
@@ -318,7 +360,6 @@ async function handleHoldExpired() {
   }
 }
 
-// 6. Mock Payment Processing & Retry on Decline
 paymentForm?.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!currentBooking) return;
@@ -338,7 +379,6 @@ paymentForm?.addEventListener('submit', async (e) => {
     const result = await pay(currentBooking.reference, paymentDetails);
     clearInterval(holdCountdownInterval);
 
-    // Show Confirmation Screen
     checkoutSection.style.display = 'none';
     confirmedReferenceCode.textContent = result.booking.reference;
     receiptEventTitle.textContent = currentEvent.title;
@@ -350,7 +390,6 @@ paymentForm?.addEventListener('submit', async (e) => {
     confirmationSection.style.display = 'block';
     confirmationSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
-    // Show error alert and allow retry (Screen check: "a declined mock card shows an error and lets the user try again")
     paymentErrorMessage.textContent = `Payment failed: ${err.message || 'Card was declined'}. You can try again or use another payment method.`;
     paymentErrorAlert.style.display = 'block';
     paySubmitBtn.disabled = false;
@@ -358,24 +397,26 @@ paymentForm?.addEventListener('submit', async (e) => {
   }
 });
 
-// 7. Cancel Booking Button
 cancelBookingBtn?.addEventListener('click', async () => {
   if (!currentBooking) return;
 
-  const confirmed = confirm('Are you sure you want to cancel this booking and release your reserved seats?');
-  if (!confirmed) return;
+  cancelBookingBtn.disabled = true;
+  cancelBookingBtn.textContent = 'Cancelling...';
 
   try {
     clearInterval(holdCountdownInterval);
     await cancelBooking(currentBooking.reference);
-    // Reload event and return to tier selection
     checkoutSection.style.display = 'none';
     tiersSection.style.display = 'block';
     selectedTier = null;
     currentBooking = null;
     await init();
   } catch (err) {
-    alert(`Could not cancel booking: ${err.message}`);
+    paymentErrorMessage.textContent = `Could not cancel booking: ${err.message}`;
+    paymentErrorAlert.style.display = 'block';
+  } finally {
+    cancelBookingBtn.disabled = false;
+    cancelBookingBtn.textContent = 'Cancel Booking & Release Seats';
   }
 });
 

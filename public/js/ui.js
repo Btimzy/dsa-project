@@ -1,5 +1,8 @@
-// DOM helper utilities, currency formatters, and UI helpers.
+// DOM helper utilities, currency formatters, and shared navigation UI.
 // Uses textContent exclusively to guarantee security against XSS.
+
+import { getCurrentUser, logout } from './api.js';
+import { getSessionUser } from './session.js';
 
 export function el(tag, props = {}, ...children) {
   const element = document.createElement(tag);
@@ -77,4 +80,83 @@ export function formatDate(isoString) {
     minute: '2-digit',
     hour12: true,
   }).format(date);
+}
+
+function drawNavLinks(navContainer, user, activePage, onAuthChange) {
+  if (!navContainer) return;
+  navContainer.textContent = '';
+
+  const navLink = (href, label, pageKey) =>
+    el(
+      'a',
+      {
+        href,
+        className: `nav-link${activePage === pageKey ? ' active' : ''}`,
+      },
+      label
+    );
+
+  navContainer.appendChild(navLink('index.html', 'Explore Events', 'home'));
+
+  if (user) {
+    if (user.role === 'organizer') {
+      navContainer.appendChild(navLink('organizer.html', 'Organizer Dashboard', 'organizer'));
+    }
+    if (user.role === 'attendee' || user.role === 'organizer') {
+      navContainer.appendChild(navLink('tickets.html', 'My Tickets', 'tickets'));
+    }
+
+    const userChip = el(
+      'div',
+      { className: 'nav-user-chip' },
+      el('span', { className: 'badge badge-role' }, user.role),
+      el('span', { className: 'nav-user-email' }, user.email)
+    );
+    navContainer.appendChild(userChip);
+
+    const logoutBtn = el(
+      'button',
+      {
+        type: 'button',
+        className: 'btn btn-secondary btn-sm',
+        onclick: () => {
+          logout();
+          drawNavLinks(navContainer, null, activePage, onAuthChange);
+          if (typeof onAuthChange === 'function') {
+            onAuthChange(null);
+          } else {
+            window.location.href = 'index.html';
+          }
+        },
+      },
+      'Log Out'
+    );
+    navContainer.appendChild(logoutBtn);
+  } else {
+    navContainer.appendChild(navLink('login.html', 'Log In', 'login'));
+    navContainer.appendChild(
+      el(
+        'a',
+        {
+          href: 'login.html?mode=signup',
+          className: 'btn btn-primary btn-sm',
+        },
+        'Sign Up'
+      )
+    );
+  }
+}
+
+export async function initAuthNav({ activePage = '', onAuthChange = null } = {}) {
+  const navContainer = document.getElementById('nav-links');
+  const cached = getSessionUser();
+  drawNavLinks(navContainer, cached, activePage, onAuthChange);
+
+  try {
+    const verified = await getCurrentUser();
+    drawNavLinks(navContainer, verified, activePage, onAuthChange);
+    return verified;
+  } catch {
+    return cached;
+  }
 }

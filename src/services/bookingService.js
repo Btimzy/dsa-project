@@ -174,6 +174,19 @@ export class BookingService {
     return updatedBooking;
   }
 
+  async #enrichBooking(booking) {
+    const event = await this.#repo.findEventById(booking.eventId);
+    const tier = await this.#repo.findTierById(booking.tierId);
+    return {
+      ...booking,
+      tierName: tier ? tier.name : null,
+      eventTitle: event ? event.title : null,
+      eventCity: event ? event.city : null,
+      eventVenue: event ? event.venue : null,
+      eventStartsAt: event ? event.startsAt : null,
+    };
+  }
+
   async getBookingByReference(userId, reference) {
     const cleanUserId = requireText(userId, 'User ID');
     const cleanReference = requireText(reference, 'Booking reference');
@@ -187,7 +200,17 @@ export class BookingService {
       throw new DomainError('FORBIDDEN', 'You are not authorized to view this booking');
     }
 
-    return booking;
+    return this.#enrichBooking(booking);
+  }
+
+  async listUserBookings(userId) {
+    const cleanUserId = requireText(userId, 'User ID');
+    const bookings = await this.#repo.listBookingsByUser(cleanUserId);
+    const enriched = [];
+    for (const booking of bookings) {
+      enriched.push(await this.#enrichBooking(booking));
+    }
+    return enriched;
   }
 }
 

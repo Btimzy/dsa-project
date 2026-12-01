@@ -1,32 +1,38 @@
 // Database seeding script.
-// Populates SQLite with initial users, events, and ticket tiers.
+// Populates SQLite with initial users (with salted scrypt password hashes), events, and ticket tiers.
 // Data persists in SQLite across server restarts.
 
 import { createDatabaseConnection } from '../src/db/connection.js';
 import { createSqliteRepository } from '../src/repositories/sqlite.js';
 import { createEventService } from '../src/services/eventService.js';
-import { newId } from '../src/domain/ids.js';
+import { hashPassword } from '../src/lib/password.js';
+
+const DEMO_PASSWORD = 'Password123!';
 
 export async function seedDatabase(db) {
   const connection = db || createDatabaseConnection();
   const repo = createSqliteRepository(connection);
   const eventService = createEventService(repo);
 
-  // 1. Seed users
+  const defaultHash = await hashPassword(DEMO_PASSWORD);
+  const now = new Date().toISOString();
+
+  // 1. Seed users with hashed passwords
   const users = [
-    { id: 'org_001', email: 'organizer@lagostech.com', role: 'organizer', createdAt: new Date().toISOString() },
-    { id: 'att_001', email: 'attendee.ada@gmail.com', role: 'attendee', createdAt: new Date().toISOString() },
-    { id: 'att_002', email: 'attendee.bayo@gmail.com', role: 'attendee', createdAt: new Date().toISOString() },
-    { id: 'staff_001', email: 'staff.door@lagostech.com', role: 'staff', createdAt: new Date().toISOString() },
+    { id: 'org_001', email: 'organizer@lagostech.com', role: 'organizer', passwordHash: defaultHash, createdAt: now },
+    { id: 'att_001', email: 'attendee.ada@gmail.com', role: 'attendee', passwordHash: defaultHash, createdAt: now },
+    { id: 'att_002', email: 'attendee.bayo@gmail.com', role: 'attendee', passwordHash: defaultHash, createdAt: now },
+    { id: 'staff_001', email: 'staff.door@lagostech.com', role: 'staff', passwordHash: defaultHash, createdAt: now },
   ];
 
   const insertUserStmt = connection.prepare(`
-    INSERT OR IGNORE INTO users (id, email, role, password_hash, created_at)
+    INSERT INTO users (id, email, role, password_hash, created_at)
     VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET password_hash = COALESCE(users.password_hash, excluded.password_hash)
   `);
 
   for (const user of users) {
-    insertUserStmt.run(user.id, user.email, user.role, null, user.createdAt);
+    insertUserStmt.run(user.id, user.email, user.role, user.passwordHash, user.createdAt);
   }
 
   // 2. Check if events already exist
@@ -41,8 +47,19 @@ export async function seedDatabase(db) {
     title: 'Lagos Tech Fest 2026',
     city: 'Lagos',
     venue: 'Landmark Centre, Victoria Island',
-    startsAt: '2026-11-20T18:00:00Z',
+    startsAt: '2026-12-20T18:00:00Z',
   });
+  await eventService.addTier('org_001', evt1.id, {
+    name: 'Early Bird (Sold Out)',
+    priceCents: 250_000,
+    capacity: 10,
+  });
+  // Mark Early Bird sold out for demo testing
+  const evt1WithTiers = await eventService.getEventById(evt1.id, { requesterId: 'org_001' });
+  const earlyBirdTier = evt1WithTiers.tiers.find((t) => t.name.startsWith('Early Bird'));
+  if (earlyBirdTier) {
+    await repo.updateTier(earlyBirdTier.id, { sold: 10 });
+  }
   await eventService.addTier('org_001', evt1.id, {
     name: 'General Admission',
     priceCents: 500_000,
@@ -60,7 +77,7 @@ export async function seedDatabase(db) {
     title: 'Abuja Jazz Night',
     city: 'Abuja',
     venue: 'Transcorp Hilton Congress Hall',
-    startsAt: '2026-12-05T19:00:00Z',
+    startsAt: '2026-12-28T19:00:00Z',
   });
   await eventService.addTier('org_001', evt2.id, {
     name: 'Standard Ticket',
@@ -70,7 +87,7 @@ export async function seedDatabase(db) {
   await eventService.publishEvent('org_001', evt2.id);
 
   console.log('Database seeded successfully:');
-  console.log(`- 4 users seeded (organizer, attendees, staff)`);
+  console.log(`- 4 users seeded (organizer, attendees, staff; password: ${DEMO_PASSWORD})`);
   console.log(`- 2 events published with ticket tiers`);
 
   return { eventCount: 2 };
