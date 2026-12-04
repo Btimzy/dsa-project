@@ -8,6 +8,7 @@ const searchInput = document.getElementById('search-input');
 const cityFilter = document.getElementById('city-filter');
 const maxPriceInput = document.getElementById('max-price-input');
 const sortSelect = document.getElementById('sort-select');
+const onlyAvailableToggle = document.getElementById('only-available-toggle');
 const resetBtn = document.getElementById('reset-filters-btn');
 const container = document.getElementById('events-container');
 
@@ -45,6 +46,9 @@ async function renderEvents() {
       criteria.maxPriceCents = Math.round(nairaVal * 100);
     }
   }
+  if (onlyAvailableToggle?.checked) {
+    criteria.onlyAvailable = true;
+  }
 
   const sortBy = sortSelect.value || 'date';
 
@@ -70,52 +74,47 @@ async function renderEvents() {
       const card = el(
         'article',
         { className: 'event-card' },
+        el('div', { className: 'event-card-accent-bar', 'aria-hidden': 'true' }),
         el(
           'div',
-          { className: 'event-card-header' },
-          el('h2', { className: 'event-title' }, evt.title),
-          el('span', { className: 'badge badge-city' }, evt.city)
-        ),
-        el(
-          'div',
-          { className: 'event-meta' },
-          el(
-            'p',
-            { className: 'meta-item' },
-            el('strong', {}, '📅 Date: '),
-            formatDate(evt.startsAt)
-          ),
-          el(
-            'p',
-            { className: 'meta-item' },
-            el('strong', {}, '📍 Venue: '),
-            evt.venue || 'Venue TBA'
-          ),
-          el(
-            'p',
-            { className: 'meta-item' },
-            el('strong', {}, '🎟️ Capacity: '),
-            isSoldOut
-              ? el('span', { className: 'badge badge-soldout' }, 'Sold out')
-              : el('span', { className: 'badge badge-available' }, `${evt.seatsLeft} seats left`)
-          )
-        ),
-        el(
-          'div',
-          { className: 'event-card-footer' },
+          { className: 'event-card-body' },
           el(
             'div',
-            { className: 'event-price' },
-            el('small', {}, 'Tickets from'),
-            evt.minPriceCents === 0 ? 'Free' : formatMoney(evt.minPriceCents)
+            { className: 'event-card-header' },
+            el('h2', { className: 'event-title' }, evt.title),
+            el('span', { className: 'badge badge-city' }, evt.city)
           ),
           el(
-            'a',
-            {
-              href: `event.html?id=${encodeURIComponent(evt.id)}`,
-              className: 'btn btn-primary',
-            },
-            'View Tickets'
+            'div',
+            { className: 'event-meta' },
+            el('p', { className: 'meta-item' }, el('strong', {}, 'Date: '), formatDate(evt.startsAt)),
+            el('p', { className: 'meta-item' }, el('strong', {}, 'Venue: '), evt.venue || 'Venue TBA'),
+            el(
+              'p',
+              { className: 'meta-item' },
+              el('strong', {}, 'Availability: '),
+              isSoldOut
+                ? el('span', { className: 'badge badge-soldout' }, 'Sold out (Waitlist open)')
+                : el('span', { className: 'badge badge-available' }, `${evt.seatsLeft} seats left`)
+            )
+          ),
+          el(
+            'div',
+            { className: 'event-card-footer' },
+            el(
+              'div',
+              { className: 'event-price' },
+              el('small', {}, 'Tickets from'),
+              evt.minPriceCents === 0 ? 'Free' : formatMoney(evt.minPriceCents)
+            ),
+            el(
+              'a',
+              {
+                href: `event.html?id=${encodeURIComponent(evt.id)}`,
+                className: 'btn btn-primary',
+              },
+              isSoldOut ? 'View & Join Waitlist' : 'View Tickets'
+            )
           )
         )
       );
@@ -146,12 +145,14 @@ maxPriceInput?.addEventListener('input', () => {
   debounceTimer = setTimeout(renderEvents, 250);
 });
 sortSelect?.addEventListener('change', renderEvents);
+onlyAvailableToggle?.addEventListener('change', renderEvents);
 
 resetBtn?.addEventListener('click', () => {
   searchInput.value = '';
   cityFilter.value = '';
   maxPriceInput.value = '';
   sortSelect.value = 'date';
+  if (onlyAvailableToggle) onlyAvailableToggle.checked = false;
   renderEvents();
 });
 

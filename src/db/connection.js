@@ -8,6 +8,24 @@ import { config } from '../config.js';
 
 const SCHEMA_PATH = fileURLToPath(new URL('./schema.sql', import.meta.url));
 
+function ensureBookingColumns(db) {
+  const columns = db.prepare('PRAGMA table_info(bookings)').all();
+  const names = new Set(columns.map((c) => c.name));
+  const migrations = [
+    ['expires_at', 'TEXT'],
+    ['expired_at', 'TEXT'],
+    ['refund_cents', 'INTEGER'],
+    ['refund_id', 'TEXT'],
+    ['refunded_at', 'TEXT'],
+  ];
+
+  for (const [colName, colType] of migrations) {
+    if (!names.has(colName)) {
+      db.exec(`ALTER TABLE bookings ADD COLUMN ${colName} ${colType};`);
+    }
+  }
+}
+
 export function createDatabaseConnection(dbPath = config.dbPath) {
   if (dbPath !== ':memory:') {
     const dir = path.dirname(dbPath);
@@ -22,6 +40,7 @@ export function createDatabaseConnection(dbPath = config.dbPath) {
 
   const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf-8');
   db.exec(schemaSql);
+  ensureBookingColumns(db);
 
   return db;
 }

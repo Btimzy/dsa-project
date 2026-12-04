@@ -3,6 +3,13 @@
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
 
+## Build 8
+
+### Prompt 1: Refunds, waitlist, expiry, real test suite & Tixora UI upgrade
+- **What I asked:** Implement Build 8 (`src/lib/clock.js`, `src/domain/refundPolicy.js`, atomic compare-and-set paid cancellation refunds, `src/services/seatService.js`, `src/services/waitlistService.js`, `src/jobs/maintenance.js`, `BOOKING_EXPIRED` / `OFFER_EXPIRED` / `ALREADY_ON_WAITLIST` / `EVENT_STARTED` routes, UI refund previews, "Join waitlist" on sold-out tiers, offer countdowns, boundary & concurrency tests, and `docs/debugging-exercise.md`) while upgrading the frontend to Tixora branding with server-derived countdowns.
+- **What came back:** Complete refund policy engine, controllable clock, compare-and-set cancellation/waitlist/expiry state transitions, background maintenance job, Tixora indigo/violet UI with server-derived `expiresAt` countdowns and refund preview confirmation, and comprehensive Build 8 test suite in `test/build8.test.js`.
+- **What was wrong (or "nothing"):** Updated Build 4's `test/api.test.js` paid-cancel assertion (`INVALID_STATE`) and past event date (`2026-11-20`) since Build 8 enables paid cancellations with refunds on upcoming events (`2027-11-20`); also added backward-compatible `ALTER TABLE` column migrations in `src/db/connection.js` so existing `data/ticketing.db` files seamlessly acquire the new refund/expiry columns.
+
 ## Build 7
 
 ### Prompt 1: Login, roles and a connected app

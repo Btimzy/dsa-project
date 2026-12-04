@@ -3,13 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My Tickets - Event Ticketing and Booking</title>
+  <title>My Tickets &amp; Waitlist - Tixora</title>
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <header class="site-header">
     <div class="header-container">
-      <a href="index.html" class="brand-link">🎟️ Ticketa &mdash; Event Ticketing and Booking</a>
+      <a href="index.html" class="brand-link">
+        <span class="brand-mark" aria-hidden="true">T</span>
+        <span>Tixora</span>
+      </a>
       <nav id="nav-links" class="nav-links" aria-label="Main navigation"></nav>
     </div>
   </header>
@@ -17,21 +20,29 @@
   <main class="main-content">
     <section class="page-hero">
       <h1>My Tickets &amp; Bookings</h1>
-      <p>View your private reservations, complete pending payments, or cancel unpaid holds.</p>
+      <p>Manage your private reservations, complete pending payments, request policy refunds, and claim waitlist offers.</p>
     </section>
 
     <div id="tickets-error" class="alert alert-danger" style="display: none;" role="alert"></div>
-    <div id="tickets-status" class="alert alert-info" style="display: none;" aria-live="polite"></div>
+    <div id="tickets-status" class="alert alert-success" style="display: none;" aria-live="polite"></div>
 
-    <div id="tickets-container" class="tickets-list" aria-live="polite">
-      <div class="empty-state">
-        <p>Loading your tickets...</p>
+    <section aria-label="My bookings">
+      <h2 class="section-title">Bookings</h2>
+      <div id="tickets-container" class="tickets-list" aria-live="polite">
+        <div class="empty-state">
+          <p>Loading your tickets...</p>
+        </div>
       </div>
-    </div>
+    </section>
+
+    <section id="waitlist-section" aria-label="My waitlist and offers" style="display: none;">
+      <h2 class="section-title">My Waitlist &amp; Seat Offers</h2>
+      <div id="waitlist-container" class="tickets-list" aria-live="polite"></div>
+    </section>
   </main>
 
   <footer class="site-footer">
-    <p>&copy; 2026 Ticketa Capstone. Built with pure JavaScript (no frameworks).</p>
+    <p>&copy; 2026 Tixora &mdash; Event Ticketing and Booking. Discover events. Book experiences.</p>
   </footer>
 
   <script type="module" src="js/pages/tickets.js"></script>

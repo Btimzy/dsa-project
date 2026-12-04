@@ -1,4 +1,4 @@
-// DOM helper utilities, currency formatters, and shared navigation UI.
+// DOM helper utilities, currency/date/countdown formatters, and shared navigation UI.
 // Uses textContent exclusively to guarantee security against XSS.
 
 import { getCurrentUser, logout } from './api.js';
@@ -82,6 +82,21 @@ export function formatDate(isoString) {
   }).format(date);
 }
 
+// Derives remaining seconds strictly from a server-provided ISO deadline timestamp
+export function secondsRemainingUntil(expiresAtIso, nowMs = Date.now()) {
+  if (!expiresAtIso) return 0;
+  const targetMs = new Date(expiresAtIso).getTime();
+  if (Number.isNaN(targetMs)) return 0;
+  return Math.max(0, Math.floor((targetMs - nowMs) / 1000));
+}
+
+export function formatCountdown(totalSeconds) {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 function drawNavLinks(navContainer, user, activePage, onAuthChange) {
   if (!navContainer) return;
   navContainer.textContent = '';
@@ -139,7 +154,7 @@ function drawNavLinks(navContainer, user, activePage, onAuthChange) {
         'a',
         {
           href: 'login.html?mode=signup',
-          className: 'btn btn-primary btn-sm',
+          className: 'btn btn-accent btn-sm',
         },
         'Sign Up'
       )

@@ -43,9 +43,31 @@ function mapBookingRow(row) {
     quantity: row.quantity,
     amountCents: row.amount_cents,
     status: row.status,
+    expiresAt: row.expires_at || null,
     paidAt: row.paid_at || null,
     cancelledAt: row.cancelled_at || null,
+    expiredAt: row.expired_at || null,
+    refundCents: row.refund_cents ?? null,
+    refundId: row.refund_id || null,
+    refundedAt: row.refunded_at || null,
     transactionId: row.transaction_id || null,
+    createdAt: row.created_at,
+  };
+}
+
+function mapWaitlistRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    seq: row.seq,
+    tierId: row.tier_id,
+    eventId: row.event_id,
+    userId: row.user_id,
+    quantity: row.quantity,
+    status: row.status,
+    offeredAt: row.offered_at || null,
+    offerExpiresAt: row.offer_expires_at || null,
+    bookingId: row.booking_id || null,
     createdAt: row.created_at,
   };
 }
@@ -341,8 +363,12 @@ export class SqliteRepository {
 
   async createBooking(booking) {
     const stmt = this.#db.prepare(`
-      INSERT INTO bookings (id, reference, user_id, tier_id, event_id, quantity, amount_cents, status, paid_at, cancelled_at, transaction_id, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO bookings (
+        id, reference, user_id, tier_id, event_id, quantity, amount_cents, status,
+        expires_at, paid_at, cancelled_at, expired_at, refund_cents, refund_id, refunded_at,
+        transaction_id, created_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     stmt.run(
       booking.id,
@@ -353,8 +379,13 @@ export class SqliteRepository {
       booking.quantity,
       booking.amountCents,
       booking.status,
+      booking.expiresAt || null,
       booking.paidAt || null,
       booking.cancelledAt || null,
+      booking.expiredAt || null,
+      booking.refundCents ?? null,
+      booking.refundId || null,
+      booking.refundedAt || null,
       booking.transactionId || null,
       booking.createdAt || new Date().toISOString()
     );
@@ -377,12 +408,27 @@ export class SqliteRepository {
     const current = await this.findBookingById(id);
     if (!current) return null;
 
+    const { fields, values } = this.#buildBookingPatch(partial);
+    if (fields.length > 0) {
+      values.push(id);
+      const sql = `UPDATE bookings SET ${fields.join(', ')} WHERE id = ?`;
+      this.#db.prepare(sql).run(...values);
+    }
+
+    return this.findBookingById(id);
+  }
+
+  #buildBookingPatch(partial) {
     const fields = [];
     const values = [];
 
     if (partial.status !== undefined) {
       fields.push('status = ?');
       values.push(partial.status);
+    }
+    if (partial.expiresAt !== undefined) {
+      fields.push('expires_at = ?');
+      values.push(partial.expiresAt);
     }
     if (partial.paidAt !== undefined) {
       fields.push('paid_at = ?');
@@ -392,18 +438,53 @@ export class SqliteRepository {
       fields.push('cancelled_at = ?');
       values.push(partial.cancelledAt);
     }
+    if (partial.expiredAt !== undefined) {
+      fields.push('expired_at = ?');
+      values.push(partial.expiredAt);
+    }
+    if (partial.refundCents !== undefined) {
+      fields.push('refund_cents = ?');
+      values.push(partial.refundCents);
+    }
+    if (partial.refundId !== undefined) {
+      fields.push('refund_id = ?');
+      values.push(partial.refundId);
+    }
+    if (partial.refundedAt !== undefined) {
+      fields.push('refunded_at = ?');
+      values.push(partial.refundedAt);
+    }
     if (partial.transactionId !== undefined) {
       fields.push('transaction_id = ?');
       values.push(partial.transactionId);
     }
 
-    if (fields.length > 0) {
-      values.push(id);
-      const sql = `UPDATE bookings SET ${fields.join(', ')} WHERE id = ?`;
-      this.#db.prepare(sql).run(...values);
-    }
+    return { fields, values };
+  }
 
+  async compareAndSetBookingStatus(id, expectedStatuses, partial) {
+    const expected = Array.isArray(expectedStatuses) ? expectedStatuses : [expectedStatuses];
+    if (expected.length === 0) return null;
+
+    const { fields, values } = this.#buildBookingPatch(partial);
+    if (fields.length === 0) return null;
+
+    const placeholders = expected.map(() => '?').join(', ');
+    const sql = `UPDATE bookings SET ${fields.join(', ')} WHERE id = ? AND status IN (${placeholders})`;
+    const res = this.#db.prepare(sql).run(...values, id, ...expected);
+    if (res.changes === 0) {
+      return null;
+    }
     return this.findBookingById(id);
+  }
+
+  async listExpiredPendingBookings(nowIso) {
+    const stmt = this.#db.prepare(`
+      SELECT * FROM bookings
+      WHERE status = 'pending' AND expires_at IS NOT NULL AND expires_at <= ?
+      ORDER BY expires_at ASC
+    `);
+    return stmt.all(nowIso).map(mapBookingRow);
   }
 
   async listBookingsByUser(userId) {
@@ -416,6 +497,119 @@ export class SqliteRepository {
     const stmt = this.#db.prepare('SELECT * FROM bookings WHERE event_id = ? ORDER BY created_at DESC');
     const rows = stmt.all(eventId);
     return rows.map(mapBookingRow);
+  }
+
+  // --- Waitlist ---
+
+  async createWaitlistEntry(entry) {
+    const maxRow = this.#db.prepare('SELECT COALESCE(MAX(seq), 0) AS max_seq FROM waitlist_entries').get();
+    const seq = entry.seq ?? (maxRow.max_seq + 1);
+
+    const stmt = this.#db.prepare(`
+      INSERT INTO waitlist_entries (
+        id, seq, tier_id, event_id, user_id, quantity, status,
+        offered_at, offer_expires_at, booking_id, created_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    stmt.run(
+      entry.id,
+      seq,
+      entry.tierId,
+      entry.eventId,
+      entry.userId,
+      entry.quantity,
+      entry.status || 'waiting',
+      entry.offeredAt || null,
+      entry.offerExpiresAt || null,
+      entry.bookingId || null,
+      entry.createdAt || new Date().toISOString()
+    );
+    return this.findWaitlistEntryById(entry.id);
+  }
+
+  async findWaitlistEntryById(id) {
+    const row = this.#db.prepare('SELECT * FROM waitlist_entries WHERE id = ?').get(id);
+    return mapWaitlistRow(row);
+  }
+
+  async findActiveWaitlistEntry(tierId, userId) {
+    const row = this.#db.prepare(`
+      SELECT * FROM waitlist_entries
+      WHERE tier_id = ? AND user_id = ? AND status IN ('waiting', 'offered')
+      ORDER BY seq ASC
+      LIMIT 1
+    `).get(tierId, userId);
+    return mapWaitlistRow(row);
+  }
+
+  async listWaitlistByTier(tierId, status = null) {
+    if (status) {
+      const rows = this.#db.prepare(`
+        SELECT * FROM waitlist_entries
+        WHERE tier_id = ? AND status = ?
+        ORDER BY seq ASC
+      `).all(tierId, status);
+      return rows.map(mapWaitlistRow);
+    }
+    const rows = this.#db.prepare(`
+      SELECT * FROM waitlist_entries
+      WHERE tier_id = ?
+      ORDER BY seq ASC
+    `).all(tierId);
+    return rows.map(mapWaitlistRow);
+  }
+
+  async listWaitlistByUser(userId) {
+    const rows = this.#db.prepare(`
+      SELECT * FROM waitlist_entries
+      WHERE user_id = ?
+      ORDER BY seq DESC
+    `).all(userId);
+    return rows.map(mapWaitlistRow);
+  }
+
+  async compareAndSetWaitlistStatus(id, expectedStatuses, partial) {
+    const expected = Array.isArray(expectedStatuses) ? expectedStatuses : [expectedStatuses];
+    if (expected.length === 0) return null;
+
+    const fields = [];
+    const values = [];
+    if (partial.status !== undefined) {
+      fields.push('status = ?');
+      values.push(partial.status);
+    }
+    if (partial.offeredAt !== undefined) {
+      fields.push('offered_at = ?');
+      values.push(partial.offeredAt);
+    }
+    if (partial.offerExpiresAt !== undefined) {
+      fields.push('offer_expires_at = ?');
+      values.push(partial.offerExpiresAt);
+    }
+    if (partial.bookingId !== undefined) {
+      fields.push('booking_id = ?');
+      values.push(partial.bookingId);
+    }
+
+    if (fields.length === 0) return null;
+
+    const placeholders = expected.map(() => '?').join(', ');
+    const sql = `UPDATE waitlist_entries SET ${fields.join(', ')} WHERE id = ? AND status IN (${placeholders})`;
+    const res = this.#db.prepare(sql).run(...values, id, ...expected);
+    if (res.changes === 0) {
+      return null;
+    }
+    return this.findWaitlistEntryById(id);
+  }
+
+  async listExpiredWaitlistOffers(nowIso) {
+    const rows = this.#db.prepare(`
+      SELECT * FROM waitlist_entries
+      WHERE status = 'offered' AND offer_expires_at IS NOT NULL AND offer_expires_at <= ?
+      ORDER BY offer_expires_at ASC
+    `).all(nowIso);
+    return rows.map(mapWaitlistRow);
   }
 }
 
