@@ -254,3 +254,31 @@ export async function listEventBookings(eventId) {
     auth: true,
   });
 }
+
+export async function assignEventStaff(eventId, { email, userId }) {
+  return request(`/api/organizer/events/${encodeURIComponent(eventId)}/staff`, {
+    method: 'POST',
+    body: { email, userId },
+    auth: true,
+  });
+}
+
+export async function listEventStaff(eventId) {
+  return request(`/api/organizer/events/${encodeURIComponent(eventId)}/staff`, {
+    auth: true,
+  });
+}
+
+// --- Staff Door Check-In ---
+
+export async function listStaffEvents() {
+  return request('/api/staff/events', { auth: true });
+}
+
+export async function scanQrTicket(qrPayload, eventId = null) {
+  return request('/api/checkin/scan', {
+    method: 'POST',
+    body: { qrPayload, eventId },
+    auth: true,
+  });
+}

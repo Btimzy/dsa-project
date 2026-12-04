@@ -235,3 +235,34 @@ curl http://localhost:3000/api/waitlist/me \
 curl -X POST http://localhost:3000/api/waitlist/<ENTRY_ID>/accept \
   -H "Authorization: Bearer <ATTENDEE_TOKEN>"
 ```
+
+
+---
+
+### 10. Assign Door Staff & QR Check-In (Build 9)
+
+**Assign Staff Member to Event (Organizer Owner):**
+```bash
+curl -X POST http://localhost:3000/api/organizer/events/<EVENT_ID>/staff \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <ORG_TOKEN>" \
+  -d '{
+    "email": "staff.door@lagostech.com"
+  }'
+```
+
+**List Assigned Events (Staff):**
+```bash
+curl http://localhost:3000/api/staff/events \
+  -H "Authorization: Bearer <STAFF_TOKEN>"
+```
+
+**Scan Signed QR Ticket at Door (Assigned Staff):**
+```bash
+curl -X POST http://localhost:3000/api/checkin/scan \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <STAFF_TOKEN>" \
+  -d '{
+    "qrPayload": "TIXORA1.eyJ2IjoxLCJyZWYiOi..."
+  }'
+```

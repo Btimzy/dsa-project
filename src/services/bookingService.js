@@ -7,6 +7,7 @@ import { newId, newReference } from '../domain/ids.js';
 import { BOOKING_STATES, assertTransition } from '../domain/bookingStateMachine.js';
 import { calculateRefund } from '../domain/refundPolicy.js';
 import { createSystemClock } from '../lib/clock.js';
+import { createQrPayload } from '../lib/qrTicket.js';
 import { createSeatService } from './seatService.js';
 
 export const MAX_TICKETS_PER_BOOKING = 10;
@@ -172,7 +173,10 @@ export class BookingService {
     }
 
     return {
-      booking: updatedBooking,
+      booking: {
+        ...updatedBooking,
+        qrPayload: createQrPayload(updatedBooking),
+      },
       payment: chargeResult,
     };
   }
@@ -343,6 +347,10 @@ export class BookingService {
   async #enrichBooking(booking) {
     const event = await this.#repo.findEventById(booking.eventId);
     const tier = await this.#repo.findTierById(booking.tierId);
+    const qrPayload = (booking.status === BOOKING_STATES.PAID || booking.status === BOOKING_STATES.CHECKED_IN)
+      ? createQrPayload(booking)
+      : null;
+
     return {
       ...booking,
       tierName: tier ? tier.name : null,
@@ -350,6 +358,7 @@ export class BookingService {
       eventCity: event ? event.city : null,
       eventVenue: event ? event.venue : null,
       eventStartsAt: event ? event.startsAt : null,
+      qrPayload,
     };
   }
 

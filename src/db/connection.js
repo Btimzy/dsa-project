@@ -10,6 +10,9 @@ const SCHEMA_PATH = fileURLToPath(new URL('./schema.sql', import.meta.url));
 
 function ensureBookingColumns(db) {
   const columns = db.prepare('PRAGMA table_info(bookings)').all();
+  if (columns.length === 0) {
+    return;
+  }
   const names = new Set(columns.map((c) => c.name));
   const migrations = [
     ['expires_at', 'TEXT'],
@@ -17,6 +20,8 @@ function ensureBookingColumns(db) {
     ['refund_cents', 'INTEGER'],
     ['refund_id', 'TEXT'],
     ['refunded_at', 'TEXT'],
+    ['checked_in_at', 'TEXT'],
+    ['checked_in_by', 'TEXT'],
   ];
 
   for (const [colName, colType] of migrations) {
@@ -38,9 +43,9 @@ export function createDatabaseConnection(dbPath = config.dbPath) {
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA journal_mode = WAL;');
 
+  ensureBookingColumns(db);
   const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf-8');
   db.exec(schemaSql);
-  ensureBookingColumns(db);
 
   return db;
 }

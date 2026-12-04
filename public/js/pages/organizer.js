@@ -2,8 +2,10 @@
 
 import {
   addTier,
+  assignEventStaff,
   createEvent,
   listEventBookings,
+  listEventStaff,
   listOrganizerEvents,
   publishEvent,
   unpublishEvent,
@@ -233,6 +235,78 @@ function renderOrganizerEventCard(evt) {
     },
   }, 'View Bookings');
 
+  const staffPanel = el('div', { className: 'subpanel', style: 'display: none;' });
+  const renderStaffPanel = async () => {
+    staffPanel.textContent = '';
+    staffPanel.appendChild(el('p', { className: 'meta-item' }, 'Loading assigned door staff...'));
+    try {
+      const assigned = await listEventStaff(evt.id);
+      staffPanel.textContent = '';
+
+      const staffEmailId = `staff-email-${evt.id}`;
+      const staffEmailInput = el('input', {
+        type: 'email',
+        id: staffEmailId,
+        className: 'form-input',
+        placeholder: 'staff.door@example.com',
+        required: true,
+      });
+      const assignBtn = el('button', { type: 'submit', className: 'btn btn-primary btn-sm' }, 'Assign Staff');
+
+      const assignForm = el(
+        'form',
+        {
+          className: 'tier-add-form',
+          onsubmit: async (e) => {
+            e.preventDefault();
+            cardError.style.display = 'none';
+            assignBtn.disabled = true;
+            assignBtn.textContent = 'Assigning...';
+            try {
+              await assignEventStaff(evt.id, { email: staffEmailInput.value.trim() });
+              showStatus(`Assigned ${staffEmailInput.value.trim()} to "${evt.title}".`);
+              await renderStaffPanel();
+            } catch (err) {
+              showCardError(err.message || 'Could not assign staff');
+              assignBtn.disabled = false;
+              assignBtn.textContent = 'Assign Staff';
+            }
+          },
+        },
+        el('div', { className: 'form-group' }, el('label', { htmlFor: staffEmailId }, 'Staff Account Email'), staffEmailInput),
+        el('div', { className: 'filter-actions' }, assignBtn)
+      );
+
+      staffPanel.appendChild(el('h4', { style: 'margin-bottom: 0.5rem; font-size: 0.95rem;' }, 'Assigned Door Staff'));
+      if (assigned.length === 0) {
+        staffPanel.appendChild(el('p', { className: 'meta-item', style: 'margin-bottom: 0.75rem;' }, 'No door staff assigned yet.'));
+      } else {
+        const list = el('ul', { style: 'margin-bottom: 0.85rem; padding-left: 1.25rem;' });
+        for (const member of assigned) {
+          list.appendChild(el('li', { className: 'meta-item' }, member.email || member.staffUserId));
+        }
+        staffPanel.appendChild(list);
+      }
+      staffPanel.appendChild(assignForm);
+    } catch (err) {
+      staffPanel.textContent = '';
+      staffPanel.appendChild(el('div', { className: 'alert alert-danger' }, err.message || 'Failed to load staff'));
+    }
+  };
+
+  const staffToggleBtn = el('button', {
+    type: 'button',
+    className: 'btn btn-secondary btn-sm',
+    onclick: async () => {
+      if (staffPanel.style.display === 'block') {
+        staffPanel.style.display = 'none';
+        return;
+      }
+      staffPanel.style.display = 'block';
+      await renderStaffPanel();
+    },
+  }, 'Door Staff');
+
   const publicLink = isPublished
     ? el('a', { href: `event.html?id=${encodeURIComponent(evt.id)}`, className: 'btn btn-secondary btn-sm' }, 'Open Public Page')
     : null;
@@ -243,6 +317,7 @@ function renderOrganizerEventCard(evt) {
     publishBtn,
     editToggleBtn,
     bookingsToggleBtn,
+    staffToggleBtn,
     publicLink
   );
 
@@ -352,6 +427,7 @@ function renderOrganizerEventCard(evt) {
   card.appendChild(el('h4', { style: 'margin: 1rem 0 0.5rem; font-size: 0.95rem;' }, 'Add Ticket Tier'));
   card.appendChild(addTierForm);
   card.appendChild(bookingsPanel);
+  card.appendChild(staffPanel);
 
   return card;
 }

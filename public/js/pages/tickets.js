@@ -17,6 +17,7 @@ import {
   formatDate,
   formatMoney,
   initAuthNav,
+  renderQrMatrixSvg,
   secondsRemainingUntil,
 } from '../ui.js';
 
@@ -120,6 +121,59 @@ function renderBookingCard(booking) {
   if (booking.status === 'paid' && booking.transactionId) {
     card.appendChild(
       el('p', { className: 'meta-item', style: 'margin-top: 0.75rem;' }, el('strong', {}, 'Transaction ID: '), booking.transactionId)
+    );
+  }
+
+  if (booking.status === 'paid' && booking.qrPayload) {
+    const qrInputId = `qr-token-${booking.reference}`;
+    const qrInput = el('input', {
+      type: 'text',
+      id: qrInputId,
+      className: 'form-input',
+      value: booking.qrPayload,
+      readOnly: true,
+      style: 'font-family: monospace; font-size: 0.82rem;',
+    });
+
+    const copyBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-secondary btn-sm',
+      onclick: async () => {
+        try {
+          await navigator.clipboard.writeText(booking.qrPayload);
+          copyBtn.textContent = 'Copied!';
+          setTimeout(() => { copyBtn.textContent = 'Copy QR Code'; }, 1500);
+        } catch {
+          qrInput.select();
+        }
+      },
+    }, 'Copy QR Code');
+
+    card.appendChild(
+      el(
+        'div',
+        { className: 'subpanel', style: 'display: flex; flex-wrap: wrap; gap: 1rem; align-items: center;' },
+        renderQrMatrixSvg(booking.qrPayload, 112),
+        el(
+          'div',
+          { style: 'flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 0.5rem;' },
+          el('strong', {}, 'Digital Door Pass (Signed QR)'),
+          el('label', { htmlFor: qrInputId, className: 'meta-item' }, 'QR Token Payload'),
+          qrInput,
+          el('div', { className: 'action-row' }, copyBtn)
+        )
+      )
+    );
+  }
+
+  if (booking.status === 'checked_in') {
+    card.appendChild(
+      el(
+        'p',
+        { className: 'meta-item', style: 'margin-top: 0.75rem;' },
+        el('strong', {}, 'Checked In At: '),
+        booking.checkedInAt ? formatDate(booking.checkedInAt) : 'Admitted'
+      )
     );
   }
 

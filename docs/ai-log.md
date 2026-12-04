@@ -3,6 +3,13 @@
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
 
+## Build 9
+
+### Prompt 1: QR check-in, CI, security, demo-ready
+- **What I asked:** Implement Build 9: HMAC-SHA256 QR ticket signing and verification (`src/lib/qrTicket.js`), door check-in service (`src/services/checkInService.js`) with event staff assignment authorization (`event_staff` table) and atomic compare-and-set single admission (`ALREADY_CHECKED_IN`, `INVALID_TICKET`, `FORBIDDEN`), organizer staff assignment and staff scanner UI (`staff.html`, QR display on `tickets.html`), `.github/workflows/ci.yml` running `npm test` on pushes/PRs, HTTP security headers & payload size limit, and full Build 9 test suite.
+- **What came back:** Complete QR check-in flow across backend, database, and Tixora frontend using built-in `node:crypto` and zero external packages, GitHub Actions CI workflow, security headers (`nosniff`, `DENY`, `Referrer-Policy`) + 1MB body guard, seeded staff assignment in `scripts/seed.js`, and 9th-build tests in `test/build9.test.js`.
+- **What was wrong (or "nothing"):** Kept QR SVG rendering strictly via `document.createElementNS` DOM nodes in `public/js/ui.js` instead of `innerHTML`, and ensured `CheckInService.scanQrTicket` runs an atomic `compareAndSetBookingStatus` (`paid -> checked_in`) so concurrent scans at two gates reject the duplicate with `ALREADY_CHECKED_IN`.
+
 ## Build 8
 
 ### Prompt 1: Refunds, waitlist, expiry, real test suite & Tixora UI upgrade

@@ -23,6 +23,14 @@ CREATE TABLE IF NOT EXISTS events (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS event_staff (
+  event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  staff_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  assigned_by TEXT NOT NULL,
+  assigned_at TEXT NOT NULL,
+  PRIMARY KEY (event_id, staff_user_id)
+);
+
 CREATE TABLE IF NOT EXISTS ticket_tiers (
   id TEXT PRIMARY KEY,
   event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
@@ -49,6 +57,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   refund_cents INTEGER,
   refund_id TEXT,
   refunded_at TEXT,
+  checked_in_at TEXT,
+  checked_in_by TEXT,
   transaction_id TEXT,
   created_at TEXT NOT NULL
 );
@@ -68,6 +78,7 @@ CREATE TABLE IF NOT EXISTS waitlist_entries (
 );
 
 CREATE INDEX IF NOT EXISTS idx_events_status ON events(status);
+CREATE INDEX IF NOT EXISTS idx_event_staff_user ON event_staff(staff_user_id);
 CREATE INDEX IF NOT EXISTS idx_tiers_event_id ON ticket_tiers(event_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_reference ON bookings(reference);
 CREATE INDEX IF NOT EXISTS idx_bookings_user_id ON bookings(user_id);

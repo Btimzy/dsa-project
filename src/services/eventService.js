@@ -309,6 +309,68 @@ export class EventService {
     const filtered = filterEvents(summaries, criteria);
     return sortEvents(filtered, sortBy);
   }
+
+  async assignStaff(organizerId, eventId, input = {}) {
+    const cleanOrganizerId = requireText(organizerId, 'Organizer ID');
+    const cleanEventId = requireText(eventId, 'Event ID');
+
+    const event = await this.#repo.findEventById(cleanEventId);
+    if (!event) {
+      throw new DomainError('NOT_FOUND', `Event ${cleanEventId} not found`);
+    }
+    if (event.organizerId !== cleanOrganizerId) {
+      throw new DomainError('FORBIDDEN', 'You can only assign staff to your own events');
+    }
+
+    const { email, userId } = input || {};
+    let staffUser = null;
+    if (typeof userId === 'string' && userId.trim().length > 0) {
+      staffUser = await this.#repo.findUserById(userId.trim());
+    } else if (typeof email === 'string' && email.trim().length > 0) {
+      staffUser = await this.#repo.findUserByEmail(email.trim().toLowerCase());
+    } else {
+      throw new DomainError('VALIDATION', 'Staff email or userId is required');
+    }
+
+    if (!staffUser) {
+      throw new DomainError('NOT_FOUND', 'Staff user account not found');
+    }
+    if (staffUser.role !== 'staff') {
+      throw new DomainError('VALIDATION', 'Assigned user must have the "staff" role');
+    }
+
+    const assignment = await this.#repo.assignStaffToEvent({
+      eventId: event.id,
+      staffUserId: staffUser.id,
+      assignedBy: cleanOrganizerId,
+      assignedAt: new Date().toISOString(),
+    });
+
+    return {
+      ...assignment,
+      email: staffUser.email,
+    };
+  }
+
+  async listEventStaff(organizerId, eventId) {
+    const cleanOrganizerId = requireText(organizerId, 'Organizer ID');
+    const cleanEventId = requireText(eventId, 'Event ID');
+
+    const event = await this.#repo.findEventById(cleanEventId);
+    if (!event) {
+      throw new DomainError('NOT_FOUND', `Event ${cleanEventId} not found`);
+    }
+    if (event.organizerId !== cleanOrganizerId) {
+      throw new DomainError('FORBIDDEN', 'You can only view staff for your own events');
+    }
+
+    return this.#repo.listStaffByEvent(cleanEventId);
+  }
+
+  async listAssignedEventsForStaff(staffUserId) {
+    const cleanStaffId = requireText(staffUserId, 'Staff User ID');
+    return this.#repo.listEventsByStaff(cleanStaffId);
+  }
 }
 
 export function createEventService(repo) {

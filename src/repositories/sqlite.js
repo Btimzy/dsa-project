@@ -50,6 +50,8 @@ function mapBookingRow(row) {
     refundCents: row.refund_cents ?? null,
     refundId: row.refund_id || null,
     refundedAt: row.refunded_at || null,
+    checkedInAt: row.checked_in_at || null,
+    checkedInBy: row.checked_in_by || null,
     transactionId: row.transaction_id || null,
     createdAt: row.created_at,
   };
@@ -366,9 +368,9 @@ export class SqliteRepository {
       INSERT INTO bookings (
         id, reference, user_id, tier_id, event_id, quantity, amount_cents, status,
         expires_at, paid_at, cancelled_at, expired_at, refund_cents, refund_id, refunded_at,
-        transaction_id, created_at
+        checked_in_at, checked_in_by, transaction_id, created_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     stmt.run(
       booking.id,
@@ -386,6 +388,8 @@ export class SqliteRepository {
       booking.refundCents ?? null,
       booking.refundId || null,
       booking.refundedAt || null,
+      booking.checkedInAt || null,
+      booking.checkedInBy || null,
       booking.transactionId || null,
       booking.createdAt || new Date().toISOString()
     );
@@ -453,6 +457,14 @@ export class SqliteRepository {
     if (partial.refundedAt !== undefined) {
       fields.push('refunded_at = ?');
       values.push(partial.refundedAt);
+    }
+    if (partial.checkedInAt !== undefined) {
+      fields.push('checked_in_at = ?');
+      values.push(partial.checkedInAt);
+    }
+    if (partial.checkedInBy !== undefined) {
+      fields.push('checked_in_by = ?');
+      values.push(partial.checkedInBy);
     }
     if (partial.transactionId !== undefined) {
       fields.push('transaction_id = ?');
@@ -610,6 +622,62 @@ export class SqliteRepository {
       ORDER BY offer_expires_at ASC
     `).all(nowIso);
     return rows.map(mapWaitlistRow);
+  }
+
+  // --- Event Staff Assignments ---
+
+  async assignStaffToEvent({ eventId, staffUserId, assignedBy, assignedAt }) {
+    const timestamp = assignedAt || new Date().toISOString();
+    this.#db.prepare(`
+      INSERT INTO event_staff (event_id, staff_user_id, assigned_by, assigned_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(event_id, staff_user_id) DO UPDATE SET
+        assigned_by = excluded.assigned_by,
+        assigned_at = excluded.assigned_at
+    `).run(eventId, staffUserId, assignedBy, timestamp);
+
+    return {
+      eventId,
+      staffUserId,
+      assignedBy,
+      assignedAt: timestamp,
+    };
+  }
+
+  async isStaffAssignedToEvent(eventId, staffUserId) {
+    const row = this.#db.prepare(`
+      SELECT 1 AS assigned FROM event_staff
+      WHERE event_id = ? AND staff_user_id = ?
+      LIMIT 1
+    `).get(eventId, staffUserId);
+    return Boolean(row);
+  }
+
+  async listStaffByEvent(eventId) {
+    const rows = this.#db.prepare(`
+      SELECT es.event_id, es.staff_user_id, es.assigned_by, es.assigned_at, u.email
+      FROM event_staff es
+      JOIN users u ON u.id = es.staff_user_id
+      WHERE es.event_id = ?
+      ORDER BY es.assigned_at ASC
+    `).all(eventId);
+    return rows.map((row) => ({
+      eventId: row.event_id,
+      staffUserId: row.staff_user_id,
+      assignedBy: row.assigned_by,
+      assignedAt: row.assigned_at,
+      email: row.email,
+    }));
+  }
+
+  async listEventsByStaff(staffUserId) {
+    const rows = this.#db.prepare(`
+      SELECT e.* FROM events e
+      JOIN event_staff es ON es.event_id = e.id
+      WHERE es.staff_user_id = ?
+      ORDER BY e.starts_at ASC
+    `).all(staffUserId);
+    return rows.map((row) => mapEventRow(row, []));
   }
 }
 
