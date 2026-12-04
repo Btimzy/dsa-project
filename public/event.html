@@ -3,13 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Event Details &amp; Booking - Event Ticketing and Booking</title>
+  <title>Event Details &amp; Checkout - Tixora</title>
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <header class="site-header">
     <div class="header-container">
-      <a href="index.html" class="brand-link">🎟️ Ticketa &mdash; Event Ticketing and Booking</a>
+      <a href="index.html" class="brand-link">
+        <span class="brand-mark" aria-hidden="true">T</span>
+        <span>Tixora</span>
+      </a>
       <nav id="nav-links" class="nav-links" aria-label="Main navigation">
         <a href="index.html" class="nav-link">Explore Events</a>
       </nav>
@@ -21,7 +24,6 @@
       <a href="index.html">← Back to events</a>
     </nav>
 
-    <!-- Error message if event not found or failed to load -->
     <div id="page-error" class="alert alert-danger" style="display: none;" role="alert"></div>
 
     <!-- Event Hero & Details Section -->
@@ -70,12 +72,12 @@
 
     <!-- Checkout & Payment Section -->
     <section id="checkout-section" style="display: none;" aria-label="Checkout and Payment">
-      <div id="countdown-banner" class="countdown-banner" role="timer" aria-live="polite">
+      <div id="countdown-banner" class="countdown-banner" role="timer">
         <div class="countdown-title">
-          <span>⏱️</span>
           <span>Seats held for checkout:</span>
         </div>
-        <div id="countdown-timer" class="countdown-timer">10:00</div>
+        <div id="countdown-timer" class="countdown-timer" aria-live="off">--:--</div>
+        <span id="countdown-sr-status" class="sr-only" aria-live="polite"></span>
       </div>
 
       <div class="checkout-card">
@@ -112,13 +114,17 @@
         </div>
 
         <form id="payment-form" onsubmit="event.preventDefault();">
+          <p class="meta-item" style="margin-bottom: 1rem;">
+            Development mock card only. No real card numbers or payments are processed or stored.
+          </p>
+
           <div class="form-group" style="margin-bottom: 1rem;">
-            <label for="cardholder-name">Cardholder Name</label>
+            <label for="cardholder-name">Cardholder Name (Mock)</label>
             <input type="text" id="cardholder-name" class="form-input" value="Ada Lovelace" required />
           </div>
 
           <div class="form-group" style="margin-bottom: 1rem;">
-            <label for="card-number">Card Number</label>
+            <label for="card-number">Mock Card Number</label>
             <input type="text" id="card-number" class="form-input" value="4111 2222 3333 4444" maxlength="19" required />
           </div>
 
@@ -145,7 +151,7 @@
           </button>
 
           <button type="button" id="cancel-booking-btn" class="btn btn-danger btn-block" style="margin-top: 0.75rem;">
-            Cancel Booking &amp; Release Seats
+            Cancel Hold &amp; Release Seats
           </button>
         </form>
       </div>
@@ -156,7 +162,7 @@
       <div class="confirmation-card">
         <div class="success-icon" aria-hidden="true">✓</div>
         <h2>Payment Confirmed!</h2>
-        <p style="color: var(--text-muted);">Your tickets have been reserved successfully.</p>
+        <p style="color: var(--text-muted);">Your tickets have been confirmed on Tixora.</p>
 
         <div class="reference-display" id="confirmed-reference-code">--------</div>
 
@@ -198,7 +204,7 @@
   </main>
 
   <footer class="site-footer">
-    <p>&copy; 2026 Ticketa Capstone. Built with pure JavaScript (no frameworks).</p>
+    <p>&copy; 2026 Tixora &mdash; Event Ticketing and Booking. Discover events. Book experiences.</p>
   </footer>
 
   <script type="module" src="js/pages/event.js"></script>

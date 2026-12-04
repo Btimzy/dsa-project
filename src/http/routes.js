@@ -5,7 +5,7 @@ import { DomainError } from '../domain/errors.js';
 import { sendJson } from './app.js';
 import { optionalUser, requireRole, requireUser } from './guards.js';
 
-export function registerRoutes(router, { authService, eventService, bookingService }) {
+export function registerRoutes(router, { authService, eventService, bookingService, waitlistService }) {
   // --- Public Event Browsing & Details ---
 
   // Search and filter published events
@@ -108,6 +108,13 @@ export function registerRoutes(router, { authService, eventService, bookingServi
     sendJson(res, 200, booking);
   });
 
+  router.get('/api/bookings/:reference/refund-preview', async (req, res, { params }) => {
+    const user = await requireUser(req, authService);
+    requireRole(user, 'attendee', 'organizer');
+    const preview = await bookingService.previewCancellation(user.id, params.reference);
+    sendJson(res, 200, preview);
+  });
+
   router.post('/api/bookings', async (req, res) => {
     const user = await requireUser(req, authService);
     requireRole(user, 'attendee', 'organizer');
@@ -126,6 +133,36 @@ export function registerRoutes(router, { authService, eventService, bookingServi
     const user = await requireUser(req, authService);
     requireRole(user, 'attendee', 'organizer');
     const cancelled = await bookingService.cancelBooking(user.id, params.reference);
+    sendJson(res, 200, cancelled);
+  });
+
+  // --- Waitlist Endpoints ---
+
+  router.post('/api/waitlist', async (req, res) => {
+    const user = await requireUser(req, authService);
+    requireRole(user, 'attendee', 'organizer');
+    const entry = await waitlistService.joinWaitlist(user.id, req.body);
+    sendJson(res, 201, entry);
+  });
+
+  router.get('/api/waitlist/me', async (req, res) => {
+    const user = await requireUser(req, authService);
+    requireRole(user, 'attendee', 'organizer');
+    const entries = await waitlistService.listUserWaitlist(user.id);
+    sendJson(res, 200, entries);
+  });
+
+  router.post('/api/waitlist/:id/accept', async (req, res, { params }) => {
+    const user = await requireUser(req, authService);
+    requireRole(user, 'attendee', 'organizer');
+    const result = await waitlistService.acceptOffer(user.id, params.id);
+    sendJson(res, 200, result);
+  });
+
+  router.post('/api/waitlist/:id/cancel', async (req, res, { params }) => {
+    const user = await requireUser(req, authService);
+    requireRole(user, 'attendee', 'organizer');
+    const cancelled = await waitlistService.cancelEntry(user.id, params.id);
     sendJson(res, 200, cancelled);
   });
 }

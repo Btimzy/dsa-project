@@ -42,9 +42,28 @@ CREATE TABLE IF NOT EXISTS bookings (
   quantity INTEGER NOT NULL CHECK (quantity >= 1 AND quantity <= 10),
   amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'cancelled', 'refunded', 'checked_in')),
+  expires_at TEXT,
   paid_at TEXT,
   cancelled_at TEXT,
+  expired_at TEXT,
+  refund_cents INTEGER,
+  refund_id TEXT,
+  refunded_at TEXT,
   transaction_id TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS waitlist_entries (
+  id TEXT PRIMARY KEY,
+  seq INTEGER NOT NULL,
+  tier_id TEXT NOT NULL REFERENCES ticket_tiers(id) ON DELETE CASCADE,
+  event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  quantity INTEGER NOT NULL CHECK (quantity >= 1 AND quantity <= 10),
+  status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'offered', 'accepted', 'expired', 'cancelled')),
+  offered_at TEXT,
+  offer_expires_at TEXT,
+  booking_id TEXT,
   created_at TEXT NOT NULL
 );
 
@@ -53,3 +72,6 @@ CREATE INDEX IF NOT EXISTS idx_tiers_event_id ON ticket_tiers(event_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_reference ON bookings(reference);
 CREATE INDEX IF NOT EXISTS idx_bookings_user_id ON bookings(user_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_event_id ON bookings(event_id);
+CREATE INDEX IF NOT EXISTS idx_bookings_status_expires ON bookings(status, expires_at);
+CREATE INDEX IF NOT EXISTS idx_waitlist_tier_status_seq ON waitlist_entries(tier_id, status, seq);
+CREATE INDEX IF NOT EXISTS idx_waitlist_user_id ON waitlist_entries(user_id);

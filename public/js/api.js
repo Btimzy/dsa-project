@@ -1,4 +1,4 @@
-// Connected API client module for Build 7.
+// Connected API client module for Tixora (Builds 7 & 8).
 // All HTTP calls go through this single file using fetch() and Authorization: Bearer <token>.
 // Pages must never call fetch directly.
 
@@ -128,7 +128,7 @@ export async function getEvent(id) {
   return request(`/api/events/${encodeURIComponent(id)}`, { optionalAuth: true });
 }
 
-// --- Attendee Bookings ---
+// --- Attendee Bookings & Refunds ---
 
 export async function createBooking(tierId, quantity) {
   return request('/api/bookings', {
@@ -149,6 +149,13 @@ export async function getBooking(reference) {
   return request(`/api/bookings/${encodeURIComponent(reference)}`, { auth: true });
 }
 
+export async function getRefundPreview(reference) {
+  if (!reference) {
+    throw new ApiError('VALIDATION', 'Booking reference is required', 400);
+  }
+  return request(`/api/bookings/${encodeURIComponent(reference)}/refund-preview`, { auth: true });
+}
+
 export async function pay(reference, paymentDetails = {}) {
   if (!reference) {
     throw new ApiError('VALIDATION', 'Booking reference is required', 400);
@@ -165,6 +172,34 @@ export async function cancelBooking(reference) {
     throw new ApiError('VALIDATION', 'Booking reference is required', 400);
   }
   return request(`/api/bookings/${encodeURIComponent(reference)}/cancel`, {
+    method: 'POST',
+    auth: true,
+  });
+}
+
+// --- Waitlist ---
+
+export async function joinWaitlist(tierId, quantity = 1) {
+  return request('/api/waitlist', {
+    method: 'POST',
+    body: { tierId, quantity: Number(quantity) },
+    auth: true,
+  });
+}
+
+export async function listMyWaitlist() {
+  return request('/api/waitlist/me', { auth: true });
+}
+
+export async function acceptWaitlistOffer(entryId) {
+  return request(`/api/waitlist/${encodeURIComponent(entryId)}/accept`, {
+    method: 'POST',
+    auth: true,
+  });
+}
+
+export async function cancelWaitlistEntry(entryId) {
+  return request(`/api/waitlist/${encodeURIComponent(entryId)}/cancel`, {
     method: 'POST',
     auth: true,
   });

@@ -1,10 +1,16 @@
-// Event details and booking page script (connected to live REST API).
-// Handles tier selection, quantity clamping (up to 10 or remaining seats),
-// authentication prompt, seat hold countdown, payment processing, and retry on decline.
+// Event details, waitlist join, booking, server-derived hold countdown, and payment page controller.
+// Exclusively uses textContent and DOM nodes via ui.el (no innerHTML).
 
-import { getEvent, createBooking, pay, cancelBooking } from '../api.js';
+import { getEvent, getBooking, createBooking, pay, cancelBooking, joinWaitlist } from '../api.js';
 import { getSessionUser } from '../session.js';
-import { el, formatMoney, formatDate, initAuthNav } from '../ui.js';
+import {
+  el,
+  formatCountdown,
+  formatDate,
+  formatMoney,
+  initAuthNav,
+  secondsRemainingUntil,
+} from '../ui.js';
 
 const pageError = document.getElementById('page-error');
 const eventHeaderContainer = document.getElementById('event-header-container');
@@ -20,6 +26,7 @@ const proceedToCheckoutBtn = document.getElementById('proceed-to-checkout-btn');
 const checkoutSection = document.getElementById('checkout-section');
 const countdownBanner = document.getElementById('countdown-banner');
 const countdownTimerEl = document.getElementById('countdown-timer');
+const countdownSrStatus = document.getElementById('countdown-sr-status');
 const checkoutRefCode = document.getElementById('checkout-ref-code');
 const checkoutEventTitle = document.getElementById('checkout-event-title');
 const checkoutTierName = document.getElementById('checkout-tier-name');
@@ -45,7 +52,6 @@ let selectedTier = null;
 let currentBooking = null;
 let currentUser = null;
 let holdCountdownInterval = null;
-const HOLD_DURATION_SECONDS = 600;
 
 function getEventIdFromUrl() {
   const params = new URLSearchParams(window.location.search);
@@ -55,7 +61,7 @@ function getEventIdFromUrl() {
 function showError(msg) {
   if (pageError) {
     pageError.textContent = msg;
-    pageError.style.display = 'block';
+    pageError.style.display = 'flex';
   }
 }
 
@@ -124,42 +130,101 @@ function renderEventHeader(event) {
     el(
       'div',
       { className: 'hero-header' },
-      el('h1', { style: 'font-size: 2rem; font-weight: 800;' }, event.title),
+      el('h1', { style: 'font-size: 2rem; font-weight: 800; color: var(--primary-dark);' }, event.title),
       el('span', { className: 'badge badge-city' }, event.city)
     ),
     el(
       'div',
       { className: 'hero-meta-grid' },
-      el(
-        'div',
-        { className: 'hero-meta-col' },
-        el('h3', {}, 'Date & Time'),
-        el('p', {}, formatDate(event.startsAt))
-      ),
-      el(
-        'div',
-        { className: 'hero-meta-col' },
-        el('h3', {}, 'Location / Venue'),
-        el('p', {}, event.venue || 'To be announced')
-      ),
-      el(
-        'div',
-        { className: 'hero-meta-col' },
-        el('h3', {}, 'Event Status'),
-        el('p', {}, event.status.toUpperCase())
-      )
+      el('div', { className: 'hero-meta-col' }, el('h3', {}, 'Date & Time'), el('p', {}, formatDate(event.startsAt))),
+      el('div', { className: 'hero-meta-col' }, el('h3', {}, 'Location / Venue'), el('p', {}, event.venue || 'To be announced')),
+      el('div', { className: 'hero-meta-col' }, el('h3', {}, 'Status'), el('p', {}, event.status.toUpperCase()))
     )
   );
 
   eventHeaderContainer.appendChild(headerCard);
 }
 
+function renderWaitlistJoinBox(tier) {
+  const qtyId = `wl-qty-${tier.id}`;
+  const qtyInput = el('input', {
+    type: 'number',
+    id: qtyId,
+    className: 'form-input',
+    min: '1',
+    max: String(Math.min(10, tier.capacity)),
+    value: '1',
+  });
+
+  const feedback = el('div', { style: 'display: none;', role: 'status' });
+  const joinBtn = el('button', {
+    type: 'button',
+    className: 'btn btn-accent btn-sm',
+    onclick: async () => {
+      feedback.style.display = 'none';
+      const qty = Number(qtyInput.value);
+      joinBtn.disabled = true;
+      joinBtn.textContent = 'Joining...';
+      try {
+        const entry = await joinWaitlist(tier.id, qty);
+        feedback.className = 'alert alert-success';
+        feedback.textContent = '';
+        feedback.appendChild(
+          el(
+            'span',
+            {},
+            `Added to waitlist at position #${entry.position}. `,
+            el('a', { href: 'tickets.html' }, 'Track in My Tickets')
+          )
+        );
+        feedback.style.display = 'flex';
+      } catch (err) {
+        feedback.className = 'alert alert-danger';
+        if (err.code === 'UNAUTHENTICATED') {
+          const redirectTarget = encodeURIComponent(`event.html?id=${getEventIdFromUrl() || ''}`);
+          feedback.textContent = '';
+          feedback.appendChild(
+            el('span', {}, 'Please ', el('a', { href: `login.html?redirect=${redirectTarget}` }, 'log in'), ' to join the waitlist.')
+          );
+        } else if (err.code === 'ALREADY_ON_WAITLIST') {
+          feedback.textContent = '';
+          feedback.appendChild(
+            el('span', {}, 'You are already on this waitlist. ', el('a', { href: 'tickets.html' }, 'View My Tickets'))
+          );
+        } else {
+          feedback.textContent = err.message || 'Could not join waitlist.';
+        }
+        feedback.style.display = 'flex';
+      } finally {
+        joinBtn.disabled = false;
+        joinBtn.textContent = 'Join Waitlist';
+      }
+    },
+  }, 'Join Waitlist');
+
+  return el(
+    'div',
+    { className: 'waitlist-join-box' },
+    el(
+      'div',
+      { className: 'waitlist-join-row' },
+      el(
+        'div',
+        { className: 'form-group', style: 'width: 90px;' },
+        el('label', { htmlFor: qtyId }, 'Waitlist Qty'),
+        qtyInput
+      ),
+      joinBtn
+    ),
+    feedback
+  );
+}
+
 function renderTiers(tiers) {
   tiersContainer.textContent = '';
 
   if (tiers.length === 0) {
-    const noTiers = el('div', { className: 'empty-state' }, el('p', {}, 'No ticket tiers available.'));
-    tiersContainer.appendChild(noTiers);
+    tiersContainer.appendChild(el('div', { className: 'empty-state' }, el('p', {}, 'No ticket tiers available.')));
     return;
   }
 
@@ -203,7 +268,7 @@ function renderTiers(tiers) {
           'button',
           {
             type: 'button',
-            className: `btn ${isSelected ? 'btn-primary' : 'btn-secondary'}`,
+            className: `btn ${isSelected ? 'btn-accent' : 'btn-primary'}`,
             onclick: () => selectTier({ ...tier, seatsLeft }),
           },
           isSelected ? '✓ Selected' : 'Select Tier'
@@ -212,6 +277,10 @@ function renderTiers(tiers) {
     tierCard.appendChild(header);
     tierCard.appendChild(price);
     tierCard.appendChild(actionBtn);
+
+    if (isSoldOut) {
+      tierCard.appendChild(renderWaitlistJoinBox(tier));
+    }
 
     tiersContainer.appendChild(tierCard);
   }
@@ -282,9 +351,11 @@ proceedToCheckoutBtn?.addEventListener('click', async () => {
     checkoutQuantity.textContent = String(booking.quantity);
     checkoutTotalAmount.textContent = formatMoney(booking.amountCents);
     paySubmitBtn.textContent = `Pay Now (${formatMoney(booking.amountCents)})`;
+    paySubmitBtn.disabled = false;
+    simulateDeclineToggle.disabled = false;
 
     checkoutSection.style.display = 'block';
-    startHoldCountdown(HOLD_DURATION_SECONDS);
+    startServerDerivedHoldCountdown(booking.expiresAt);
     checkoutSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
     if (err.code === 'UNAUTHENTICATED') {
@@ -308,28 +379,29 @@ proceedToCheckoutBtn?.addEventListener('click', async () => {
   }
 });
 
-function startHoldCountdown(durationSeconds) {
+// Server-derived countdown strictly calculated from booking.expiresAt
+function startServerDerivedHoldCountdown(expiresAtIso) {
   clearInterval(holdCountdownInterval);
-  let remaining = durationSeconds;
+  let announcedOneMinute = false;
 
-  function updateDisplay() {
-    const minutes = Math.floor(remaining / 60);
-    const seconds = remaining % 60;
-    const formatted = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-    countdownTimerEl.textContent = formatted;
+  async function updateDisplay() {
+    const remaining = secondsRemainingUntil(expiresAtIso);
+    countdownTimerEl.textContent = formatCountdown(remaining);
 
     if (remaining <= 60) {
       countdownBanner.classList.add('urgent');
+      if (!announcedOneMinute && remaining > 0 && countdownSrStatus) {
+        announcedOneMinute = true;
+        countdownSrStatus.textContent = 'Less than 1 minute remaining for your seat hold.';
+      }
     } else {
       countdownBanner.classList.remove('urgent');
     }
 
     if (remaining <= 0) {
       clearInterval(holdCountdownInterval);
-      countdownTimerEl.textContent = '00:00';
-      handleHoldExpired();
+      await handleHoldExpired();
     }
-    remaining--;
   }
 
   updateDisplay();
@@ -337,25 +409,26 @@ function startHoldCountdown(durationSeconds) {
 }
 
 async function handleHoldExpired() {
+  countdownTimerEl.textContent = '00:00';
   countdownBanner.classList.add('urgent');
-  countdownBanner.textContent = '';
-  countdownBanner.appendChild(
-    el(
-      'div',
-      { className: 'countdown-title' },
-      el('span', {}, '⚠️'),
-      el('span', {}, 'Hold expired! Your reserved seats have been released.')
-    )
-  );
+  if (countdownSrStatus) {
+    countdownSrStatus.textContent = 'Booking hold expired. Reserved seats have been released.';
+  }
+
+  const titleEl = countdownBanner.querySelector('.countdown-title');
+  if (titleEl) {
+    titleEl.textContent = 'Hold expired! Please verify status or start a new reservation.';
+  }
 
   paySubmitBtn.disabled = true;
   simulateDeclineToggle.disabled = true;
 
+  // Confirm authoritative hold status with server
   if (currentBooking) {
     try {
-      await cancelBooking(currentBooking.reference);
+      await getBooking(currentBooking.reference);
     } catch {
-      // Ignore background cancellation errors on expire
+      // Ignore transient read errors
     }
   }
 }
@@ -390,10 +463,15 @@ paymentForm?.addEventListener('submit', async (e) => {
     confirmationSection.style.display = 'block';
     confirmationSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
-    paymentErrorMessage.textContent = `Payment failed: ${err.message || 'Card was declined'}. You can try again or use another payment method.`;
-    paymentErrorAlert.style.display = 'block';
-    paySubmitBtn.disabled = false;
-    paySubmitBtn.textContent = `Pay Now (${formatMoney(currentBooking.amountCents)})`;
+    if (err.code === 'BOOKING_EXPIRED') {
+      await handleHoldExpired();
+      paymentErrorMessage.textContent = 'Your hold expired on the server. Seats have been released.';
+    } else {
+      paymentErrorMessage.textContent = `Payment failed: ${err.message || 'Card was declined'}. You can try again.`;
+      paySubmitBtn.disabled = false;
+      paySubmitBtn.textContent = `Pay Now (${formatMoney(currentBooking.amountCents)})`;
+    }
+    paymentErrorAlert.style.display = 'flex';
   }
 });
 
@@ -413,10 +491,10 @@ cancelBookingBtn?.addEventListener('click', async () => {
     await init();
   } catch (err) {
     paymentErrorMessage.textContent = `Could not cancel booking: ${err.message}`;
-    paymentErrorAlert.style.display = 'block';
+    paymentErrorAlert.style.display = 'flex';
   } finally {
     cancelBookingBtn.disabled = false;
-    cancelBookingBtn.textContent = 'Cancel Booking & Release Seats';
+    cancelBookingBtn.textContent = 'Cancel Hold & Release Seats';
   }
 });
 

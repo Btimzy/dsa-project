@@ -58,6 +58,10 @@ function mapDomainErrorCodeToStatus(code) {
     case 'EMAIL_TAKEN':
     case 'SOLD_OUT':
     case 'NOT_SOLD_OUT':
+    case 'ALREADY_ON_WAITLIST':
+    case 'BOOKING_EXPIRED':
+    case 'OFFER_EXPIRED':
+    case 'EVENT_STARTED':
     case 'INVALID_STATE':
     case 'INVALID_TRANSITION':
       return 409;

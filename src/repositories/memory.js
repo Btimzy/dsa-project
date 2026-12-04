@@ -9,6 +9,8 @@ export class MemoryRepository {
   #tiers = new Map();
   #bookings = new Map();
   #bookingsByReference = new Map();
+  #waitlist = new Map();
+  #waitlistSeq = 0;
 
   // --- Users ---
 
@@ -114,6 +116,23 @@ export class MemoryRepository {
     return structuredClone(updated);
   }
 
+  async reserveSeats(tierId, quantity) {
+    const tier = this.#tiers.get(tierId);
+    if (!tier) return false;
+    if (tier.sold + quantity > tier.capacity) {
+      return false;
+    }
+    tier.sold += quantity;
+    return true;
+  }
+
+  async releaseSeats(tierId, quantity) {
+    const tier = this.#tiers.get(tierId);
+    if (!tier) return false;
+    tier.sold = Math.max(0, tier.sold - quantity);
+    return true;
+  }
+
   // --- Bookings ---
 
   async createBooking(booking) {
@@ -142,6 +161,29 @@ export class MemoryRepository {
     return structuredClone(updated);
   }
 
+  async compareAndSetBookingStatus(id, expectedStatuses, partial) {
+    const booking = this.#bookings.get(id);
+    if (!booking) return null;
+    const expected = Array.isArray(expectedStatuses) ? expectedStatuses : [expectedStatuses];
+    if (!expected.includes(booking.status)) {
+      return null;
+    }
+    const updated = { ...booking, ...partial, id: booking.id, reference: booking.reference };
+    this.#bookings.set(id, updated);
+    this.#bookingsByReference.set(updated.reference, updated);
+    return structuredClone(updated);
+  }
+
+  async listExpiredPendingBookings(nowIso) {
+    const results = [];
+    for (const booking of this.#bookings.values()) {
+      if (booking.status === 'pending' && booking.expiresAt && booking.expiresAt <= nowIso) {
+        results.push(structuredClone(booking));
+      }
+    }
+    return results.sort((a, b) => (a.expiresAt || '').localeCompare(b.expiresAt || ''));
+  }
+
   async listBookingsByUser(userId) {
     const results = [];
     for (const booking of this.#bookings.values()) {
@@ -160,6 +202,81 @@ export class MemoryRepository {
       }
     }
     return results.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  }
+
+  // --- Waitlist ---
+
+  async createWaitlistEntry(entry) {
+    this.#waitlistSeq += 1;
+    const clone = structuredClone({
+      ...entry,
+      seq: entry.seq ?? this.#waitlistSeq,
+      offeredAt: entry.offeredAt || null,
+      offerExpiresAt: entry.offerExpiresAt || null,
+      bookingId: entry.bookingId || null,
+    });
+    this.#waitlist.set(clone.id, clone);
+    return structuredClone(clone);
+  }
+
+  async findWaitlistEntryById(id) {
+    const entry = this.#waitlist.get(id);
+    return entry ? structuredClone(entry) : null;
+  }
+
+  async findActiveWaitlistEntry(tierId, userId) {
+    for (const entry of this.#waitlist.values()) {
+      if (
+        entry.tierId === tierId &&
+        entry.userId === userId &&
+        (entry.status === 'waiting' || entry.status === 'offered')
+      ) {
+        return structuredClone(entry);
+      }
+    }
+    return null;
+  }
+
+  async listWaitlistByTier(tierId, status = null) {
+    const results = [];
+    for (const entry of this.#waitlist.values()) {
+      if (entry.tierId === tierId && (!status || entry.status === status)) {
+        results.push(structuredClone(entry));
+      }
+    }
+    return results.sort((a, b) => a.seq - b.seq);
+  }
+
+  async listWaitlistByUser(userId) {
+    const results = [];
+    for (const entry of this.#waitlist.values()) {
+      if (entry.userId === userId) {
+        results.push(structuredClone(entry));
+      }
+    }
+    return results.sort((a, b) => b.seq - a.seq);
+  }
+
+  async compareAndSetWaitlistStatus(id, expectedStatuses, partial) {
+    const entry = this.#waitlist.get(id);
+    if (!entry) return null;
+    const expected = Array.isArray(expectedStatuses) ? expectedStatuses : [expectedStatuses];
+    if (!expected.includes(entry.status)) {
+      return null;
+    }
+    const updated = { ...entry, ...partial, id: entry.id };
+    this.#waitlist.set(id, updated);
+    return structuredClone(updated);
+  }
+
+  async listExpiredWaitlistOffers(nowIso) {
+    const results = [];
+    for (const entry of this.#waitlist.values()) {
+      if (entry.status === 'offered' && entry.offerExpiresAt && entry.offerExpiresAt <= nowIso) {
+        results.push(structuredClone(entry));
+      }
+    }
+    return results.sort((a, b) => (a.offerExpiresAt || '').localeCompare(b.offerExpiresAt || ''));
   }
 }
 

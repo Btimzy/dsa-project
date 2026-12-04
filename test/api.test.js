@@ -121,7 +121,7 @@ test('Build 4/7 REST API - End-to-end integration tests with Bearer Auth', async
         title: 'Lagos Tech Fest',
         city: 'Lagos',
         venue: 'Landmark',
-        startsAt: '2026-11-20T18:00:00Z',
+        startsAt: '2027-11-20T18:00:00Z',
       },
     });
     assert.equal(res.statusCode, 201);
@@ -329,7 +329,16 @@ test('Build 4/7 REST API - End-to-end integration tests with Bearer Auth', async
       path: `/api/bookings/${bookingReference}/cancel`,
       headers: { Authorization: `Bearer ${adaToken}` },
     });
-    assert.equal(cancelPaid.statusCode, 409);
-    assert.equal(cancelPaid.json.error.code, 'INVALID_STATE');
+    assert.equal(cancelPaid.statusCode, 200);
+    assert.equal(cancelPaid.json.status, 'refunded');
+    assert.equal(cancelPaid.json.refundPercent, 100);
+
+    const cancelTwice = await requestApi(server, {
+      method: 'POST',
+      path: `/api/bookings/${bookingReference}/cancel`,
+      headers: { Authorization: `Bearer ${adaToken}` },
+    });
+    assert.equal(cancelTwice.statusCode, 409);
+    assert.equal(cancelTwice.json.error.code, 'INVALID_TRANSITION');
   });
 });

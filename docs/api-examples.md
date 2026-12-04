@@ -191,3 +191,47 @@ curl -X POST http://localhost:3000/api/bookings/8M4KF79T/pay \
 curl -X POST http://localhost:3000/api/bookings/8M4KF79T/cancel \
   -H "Authorization: Bearer <ATTENDEE_TOKEN>"
 ```
+
+
+---
+
+### 8. Preview Refund & Cancel Paid Booking
+
+**Preview Refund:**
+```bash
+curl http://localhost:3000/api/bookings/8M4KF79T/refund-preview \
+  -H "Authorization: Bearer <ATTENDEE_TOKEN>"
+```
+
+**Cancel Paid Booking (Policy Refund):**
+```bash
+curl -X POST http://localhost:3000/api/bookings/8M4KF79T/cancel \
+  -H "Authorization: Bearer <ATTENDEE_TOKEN>"
+```
+
+---
+
+### 9. Join & Accept Waitlist (Sold-Out Tiers)
+
+**Join Waitlist:**
+```bash
+curl -X POST http://localhost:3000/api/waitlist \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <ATTENDEE_TOKEN>" \
+  -d '{
+    "tierId": "787bb715-cfef-4c6e-82d2-43bbdcb06579",
+    "quantity": 1
+  }'
+```
+
+**List My Waitlist Entries & Offers:**
+```bash
+curl http://localhost:3000/api/waitlist/me \
+  -H "Authorization: Bearer <ATTENDEE_TOKEN>"
+```
+
+**Accept Waitlist Offer:**
+```bash
+curl -X POST http://localhost:3000/api/waitlist/<ENTRY_ID>/accept \
+  -H "Authorization: Bearer <ATTENDEE_TOKEN>"
+```
