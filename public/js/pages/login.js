@@ -58,6 +58,9 @@ function getSafeRedirectUrl(user) {
   if (user.role === 'organizer') {
     return 'organizer.html';
   }
+  if (user.role === 'staff') {
+    return 'staff.html';
+  }
   if (user.role === 'attendee') {
     return 'tickets.html';
   }

@@ -73,6 +73,7 @@ test('Build 6 & 7 - Connected Frontend API Client, UI Formatters, and Static Pag
   t.after(async () => {
     clearSession();
     setApiBaseUrl('');
+    server.closeAllConnections?.();
     await new Promise((resolve) => server.close(resolve));
     db.close();
   });
@@ -252,6 +253,7 @@ test('Build 6 & 7 - Connected Frontend API Client, UI Formatters, and Static Pag
       { path: '/login.html', type: 'text/html', match: 'Create an account' },
       { path: '/tickets.html', type: 'text/html', match: 'My Waitlist' },
       { path: '/organizer.html', type: 'text/html', match: 'Organizer Dashboard' },
+      { path: '/staff.html', type: 'text/html', match: 'Door Check-In Scanner' },
       { path: '/css/styles.css', type: 'text/css' },
       { path: '/js/ui.js', type: 'application/javascript' },
       { path: '/js/session.js', type: 'application/javascript' },
@@ -261,6 +263,7 @@ test('Build 6 & 7 - Connected Frontend API Client, UI Formatters, and Static Pag
       { path: '/js/pages/login.js', type: 'application/javascript' },
       { path: '/js/pages/tickets.js', type: 'application/javascript' },
       { path: '/js/pages/organizer.js', type: 'application/javascript' },
+      { path: '/js/pages/staff.js', type: 'application/javascript' },
     ];
 
     for (const item of paths) {

@@ -1,6 +1,6 @@
 // Database seeding script.
-// Populates SQLite with initial users (with salted scrypt password hashes), events, and ticket tiers.
-// Data persists in SQLite across server restarts.
+// Populates SQLite with initial users (with salted scrypt password hashes),
+// published events, ticket tiers, and door staff assignments for demo readiness.
 
 import { createDatabaseConnection } from '../src/db/connection.js';
 import { createSqliteRepository } from '../src/repositories/sqlite.js';
@@ -44,17 +44,16 @@ export async function seedDatabase(db) {
 
   // 3. Seed Event 1: Lagos Tech Fest
   const evt1 = await eventService.createEvent('org_001', {
-    title: 'Lagos Tech Fest 2026',
+    title: 'Lagos Tech Fest 2027',
     city: 'Lagos',
     venue: 'Landmark Centre, Victoria Island',
-    startsAt: '2026-12-20T18:00:00Z',
+    startsAt: '2027-06-20T18:00:00Z',
   });
   await eventService.addTier('org_001', evt1.id, {
     name: 'Early Bird (Sold Out)',
     priceCents: 250_000,
     capacity: 10,
   });
-  // Mark Early Bird sold out for demo testing
   const evt1WithTiers = await eventService.getEventById(evt1.id, { requesterId: 'org_001' });
   const earlyBirdTier = evt1WithTiers.tiers.find((t) => t.name.startsWith('Early Bird'));
   if (earlyBirdTier) {
@@ -71,13 +70,14 @@ export async function seedDatabase(db) {
     capacity: 25,
   });
   await eventService.publishEvent('org_001', evt1.id);
+  await eventService.assignStaff('org_001', evt1.id, { userId: 'staff_001' });
 
   // 4. Seed Event 2: Abuja Jazz Night
   const evt2 = await eventService.createEvent('org_001', {
     title: 'Abuja Jazz Night',
     city: 'Abuja',
     venue: 'Transcorp Hilton Congress Hall',
-    startsAt: '2026-12-28T19:00:00Z',
+    startsAt: '2027-07-05T19:00:00Z',
   });
   await eventService.addTier('org_001', evt2.id, {
     name: 'Standard Ticket',
@@ -85,10 +85,11 @@ export async function seedDatabase(db) {
     capacity: 50,
   });
   await eventService.publishEvent('org_001', evt2.id);
+  await eventService.assignStaff('org_001', evt2.id, { userId: 'staff_001' });
 
   console.log('Database seeded successfully:');
   console.log(`- 4 users seeded (organizer, attendees, staff; password: ${DEMO_PASSWORD})`);
-  console.log(`- 2 events published with ticket tiers`);
+  console.log(`- 2 events published with ticket tiers and staff assignments`);
 
   return { eventCount: 2 };
 }

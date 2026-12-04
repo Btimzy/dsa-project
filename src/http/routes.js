@@ -5,10 +5,15 @@ import { DomainError } from '../domain/errors.js';
 import { sendJson } from './app.js';
 import { optionalUser, requireRole, requireUser } from './guards.js';
 
-export function registerRoutes(router, { authService, eventService, bookingService, waitlistService }) {
+export function registerRoutes(router, {
+  authService,
+  eventService,
+  bookingService,
+  waitlistService,
+  checkInService,
+}) {
   // --- Public Event Browsing & Details ---
 
-  // Search and filter published events
   router.get('/api/events', async (req, res) => {
     const query = req.query || {};
     const criteria = {
@@ -32,7 +37,6 @@ export function registerRoutes(router, { authService, eventService, bookingServi
     sendJson(res, 200, summaries);
   });
 
-  // Get single event details with tiers (drafts visible only to owning organizer)
   router.get('/api/events/:id', async (req, res, { params }) => {
     const viewer = authService ? await optionalUser(req, authService) : null;
     const event = await eventService.getEventById(params.id, {
@@ -55,6 +59,20 @@ export function registerRoutes(router, { authService, eventService, bookingServi
     requireRole(user, 'organizer');
     const bookings = await eventService.listEventBookings(user.id, params.id);
     sendJson(res, 200, bookings);
+  });
+
+  router.get('/api/organizer/events/:id/staff', async (req, res, { params }) => {
+    const user = await requireUser(req, authService);
+    requireRole(user, 'organizer');
+    const staff = await eventService.listEventStaff(user.id, params.id);
+    sendJson(res, 200, staff);
+  });
+
+  router.post('/api/organizer/events/:id/staff', async (req, res, { params }) => {
+    const user = await requireUser(req, authService);
+    requireRole(user, 'organizer');
+    const assignment = await eventService.assignStaff(user.id, params.id, req.body);
+    sendJson(res, 201, assignment);
   });
 
   router.post('/api/events', async (req, res) => {
@@ -164,5 +182,22 @@ export function registerRoutes(router, { authService, eventService, bookingServi
     requireRole(user, 'attendee', 'organizer');
     const cancelled = await waitlistService.cancelEntry(user.id, params.id);
     sendJson(res, 200, cancelled);
+  });
+
+  // --- Staff Door Check-In Endpoints (Role: staff ONLY) ---
+
+  router.get('/api/staff/events', async (req, res) => {
+    const user = await requireUser(req, authService);
+    requireRole(user, 'staff');
+    const events = await eventService.listAssignedEventsForStaff(user.id);
+    sendJson(res, 200, events);
+  });
+
+  router.post('/api/checkin/scan', async (req, res) => {
+    const user = await requireUser(req, authService);
+    requireRole(user, 'staff');
+    const { qrPayload, eventId = null } = req.body || {};
+    const result = await checkInService.scanQrTicket(user.id, qrPayload, { eventId });
+    sendJson(res, 200, result);
   });
 }

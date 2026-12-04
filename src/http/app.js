@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DomainError } from '../domain/errors.js';
+import { config } from '../config.js';
 import { createRouter } from './router.js';
 
 const MIME_TYPES = {
@@ -44,6 +45,7 @@ export function sendError(res, statusCode, code, message) {
 function mapDomainErrorCodeToStatus(code) {
   switch (code) {
     case 'VALIDATION':
+    case 'INVALID_TICKET':
       return 400;
     case 'UNAUTHORIZED':
     case 'UNAUTHENTICATED':
@@ -62,6 +64,7 @@ function mapDomainErrorCodeToStatus(code) {
     case 'BOOKING_EXPIRED':
     case 'OFFER_EXPIRED':
     case 'EVENT_STARTED':
+    case 'ALREADY_CHECKED_IN':
     case 'INVALID_STATE':
     case 'INVALID_TRANSITION':
       return 409;
@@ -70,14 +73,22 @@ function mapDomainErrorCodeToStatus(code) {
   }
 }
 
-async function readRequestBody(req) {
+async function readRequestBody(req, maxBytes = config.maxBodyBytes) {
   const contentType = req.headers['content-type'] || '';
   if (!contentType.includes('application/json')) {
     return undefined;
   }
 
   const chunks = [];
+  let totalBytes = 0;
   for await (const chunk of req) {
+    totalBytes += chunk.length;
+    if (totalBytes > maxBytes) {
+      const error = new Error('Request payload exceeds maximum allowed size');
+      error.status = 413;
+      error.code = 'PAYLOAD_TOO_LARGE';
+      throw error;
+    }
     chunks.push(chunk);
   }
 
@@ -91,14 +102,19 @@ async function readRequestBody(req) {
   } catch {
     const error = new SyntaxError('Malformed JSON payload');
     error.status = 400;
+    error.code = 'BAD_REQUEST';
     throw error;
   }
 }
 
-export function createRequestHandler({ router = createRouter(), publicDir = DEFAULT_PUBLIC_DIR } = {}) {
+export function createRequestHandler({ router = createRouter(), publicDir = DEFAULT_PUBLIC_DIR, maxBodyBytes = config.maxBodyBytes } = {}) {
   const resolvedPublicDir = path.resolve(publicDir);
 
   return async function requestHandler(req, res) {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+
     const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const pathname = parsedUrl.pathname;
     req.query = Object.fromEntries(parsedUrl.searchParams.entries());
@@ -110,8 +126,13 @@ export function createRequestHandler({ router = createRouter(), publicDir = DEFA
 
     // 2. Parse JSON body if present
     try {
-      req.body = await readRequestBody(req);
-    } catch {
+      req.body = await readRequestBody(req, maxBodyBytes);
+    } catch (err) {
+      if (err.status === 413) {
+        req.resume();
+        res.setHeader('Connection', 'close');
+        return sendError(res, 413, 'PAYLOAD_TOO_LARGE', 'Request body exceeds maximum size limit');
+      }
       return sendError(res, 400, 'BAD_REQUEST', 'Malformed JSON payload in request body');
     }
 

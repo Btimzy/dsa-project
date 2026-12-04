@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Door Check-In Scanner - Tixora</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-container">
+      <a href="index.html" class="brand-link">
+        <span class="brand-mark" aria-hidden="true">T</span>
+        <span>Tixora</span>
+      </a>
+      <nav id="nav-links" class="nav-links" aria-label="Main navigation"></nav>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <section class="page-hero">
+      <h1>Door Check-In Scanner</h1>
+      <p>Verify signed QR tickets at the door for events you are assigned to. Forged and duplicate scans are blocked.</p>
+    </section>
+
+    <div id="staff-auth-gate" style="display: none;"></div>
+
+    <div id="staff-workspace" style="display: none;">
+      <section class="filters-card" aria-label="Assigned events">
+        <h2 class="section-title">Assigned Events</h2>
+        <div id="assigned-events-list" aria-live="polite">
+          <p class="meta-item">Loading assigned events...</p>
+        </div>
+      </section>
+
+      <section class="checkout-card" style="max-width: 680px;" aria-label="Scan QR ticket">
+        <h2 class="section-title">Scan &amp; Verify Ticket QR</h2>
+
+        <div id="scan-result-banner" style="display: none;" role="status" aria-live="assertive"></div>
+
+        <form id="scan-form" class="auth-form">
+          <div class="form-group">
+            <label for="scan-event-select">Target Event (optional filter)</label>
+            <select id="scan-event-select" class="form-select">
+              <option value="">Any Assigned Event</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="qr-payload-input">Signed QR Ticket Payload</label>
+            <input
+              type="text"
+              id="qr-payload-input"
+              class="form-input"
+              placeholder="Paste TIXORA1... QR payload"
+              autocomplete="off"
+              required
+            />
+          </div>
+
+          <button type="submit" id="scan-submit-btn" class="btn btn-primary btn-block">
+            Scan &amp; Admit Guest
+          </button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>&copy; 2026 Tixora &mdash; Event Ticketing and Booking. Discover events. Book experiences.</p>
+  </footer>
+
+  <script type="module" src="js/pages/staff.js"></script>
+</body>
+</html>

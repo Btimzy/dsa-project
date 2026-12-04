@@ -11,6 +11,7 @@ export class MemoryRepository {
   #bookingsByReference = new Map();
   #waitlist = new Map();
   #waitlistSeq = 0;
+  #eventStaff = new Map(); // eventId -> Map<staffUserId, assignment>
 
   // --- Users ---
 
@@ -277,6 +278,54 @@ export class MemoryRepository {
       }
     }
     return results.sort((a, b) => (a.offerExpiresAt || '').localeCompare(b.offerExpiresAt || ''));
+  }
+
+  // --- Event Staff Assignments ---
+
+  async assignStaffToEvent({ eventId, staffUserId, assignedBy, assignedAt }) {
+    if (!this.#eventStaff.has(eventId)) {
+      this.#eventStaff.set(eventId, new Map());
+    }
+    const assignment = {
+      eventId,
+      staffUserId,
+      assignedBy,
+      assignedAt: assignedAt || new Date().toISOString(),
+    };
+    this.#eventStaff.get(eventId).set(staffUserId, assignment);
+    return structuredClone(assignment);
+  }
+
+  async isStaffAssignedToEvent(eventId, staffUserId) {
+    const map = this.#eventStaff.get(eventId);
+    return Boolean(map && map.has(staffUserId));
+  }
+
+  async listStaffByEvent(eventId) {
+    const map = this.#eventStaff.get(eventId);
+    if (!map) return [];
+    const results = [];
+    for (const assignment of map.values()) {
+      const user = this.#users.get(assignment.staffUserId);
+      results.push({
+        ...structuredClone(assignment),
+        email: user ? user.email : null,
+      });
+    }
+    return results;
+  }
+
+  async listEventsByStaff(staffUserId) {
+    const results = [];
+    for (const [eventId, map] of this.#eventStaff.entries()) {
+      if (map.has(staffUserId)) {
+        const event = this.#events.get(eventId);
+        if (event) {
+          results.push(structuredClone(event));
+        }
+      }
+    }
+    return results;
   }
 }
 

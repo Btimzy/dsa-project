@@ -12,6 +12,7 @@ import { createEventService } from './services/eventService.js';
 import { createSeatService } from './services/seatService.js';
 import { createBookingService } from './services/bookingService.js';
 import { createWaitlistService } from './services/waitlistService.js';
+import { createCheckInService } from './services/checkInService.js';
 import { startMaintenanceJob } from './jobs/maintenance.js';
 import { config } from './config.js';
 
@@ -35,9 +36,19 @@ export function buildServer(options = {}) {
     seatService,
     holdTtlMs: options.bookingHoldMs ?? config.bookingHoldMs,
   });
+  const checkInService = createCheckInService(repo, {
+    clock,
+    qrOptions: options.qrOptions,
+  });
 
   registerAuthRoutes(router, { authService });
-  registerRoutes(router, { authService, eventService, bookingService, waitlistService });
+  registerRoutes(router, {
+    authService,
+    eventService,
+    bookingService,
+    waitlistService,
+    checkInService,
+  });
 
   const app = createApp({ router, ...options });
   app.repo = repo;
@@ -48,6 +59,7 @@ export function buildServer(options = {}) {
   app.seatService = seatService;
   app.bookingService = bookingService;
   app.waitlistService = waitlistService;
+  app.checkInService = checkInService;
 
   if (options.enableMaintenanceJob) {
     const job = startMaintenanceJob({
