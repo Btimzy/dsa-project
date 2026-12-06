@@ -19,6 +19,45 @@ function requireWholeNumber(value, field, min = 0) {
   return value;
 }
 
+function optionalDateIso(value, field) {
+  if (value === undefined || value === null || value === '') {
+    return null;
+  }
+  if (
+    !(
+      typeof value === 'string' ||
+      (typeof value === 'number' && Number.isFinite(value)) ||
+      value instanceof Date
+    )
+  ) {
+    throw new DomainError('VALIDATION', `${field} must be a valid date`);
+  }
+  const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new DomainError('VALIDATION', `${field} must be a valid date`);
+  }
+  return date.toISOString();
+}
+
+function optionalText(value, field) {
+  if (value === undefined || value === null) {
+    return '';
+  }
+  if (typeof value !== 'string') {
+    throw new DomainError('VALIDATION', `${field} must be a string`);
+  }
+  return value.trim();
+}
+
+function optionalImageUrl(value) {
+  const clean = optionalText(value, 'imageUrl');
+  if (!clean) return '';
+  if (/^(javascript|data|vbscript):/i.test(clean)) {
+    throw new DomainError('VALIDATION', 'imageUrl uses an unsupported URL scheme');
+  }
+  return clean;
+}
+
 export class EventService {
   #repo;
 
@@ -31,13 +70,22 @@ export class EventService {
 
   async createEvent(organizerId, input = {}) {
     const cleanOrganizerId = requireText(organizerId, 'Organizer ID');
-    const { title, city, venue = '', startsAt } = input || {};
+    const {
+      title,
+      city,
+      venue = '',
+      category = '',
+      description = '',
+      imageUrl = '',
+      startsAt,
+      endsAt = null,
+    } = input || {};
     const cleanTitle = requireText(title, 'Title');
     const cleanCity = requireText(city, 'City');
-
-    if (typeof venue !== 'string') {
-      throw new DomainError('VALIDATION', 'Venue must be a string');
-    }
+    const cleanVenue = optionalText(venue, 'Venue');
+    const cleanCategory = optionalText(category, 'Category');
+    const cleanDescription = optionalText(description, 'Description');
+    const cleanImageUrl = optionalImageUrl(imageUrl);
 
     if (
       !(
@@ -54,13 +102,22 @@ export class EventService {
       throw new DomainError('VALIDATION', 'startsAt must be a valid date');
     }
 
+    const cleanEndsAt = optionalDateIso(endsAt, 'endsAt');
+    if (cleanEndsAt && new Date(cleanEndsAt).getTime() < date.getTime()) {
+      throw new DomainError('VALIDATION', 'endsAt cannot be earlier than startsAt');
+    }
+
     const event = {
       id: newId(),
       organizerId: cleanOrganizerId,
       title: cleanTitle,
       city: cleanCity,
-      venue: venue.trim(),
+      venue: cleanVenue,
+      category: cleanCategory,
+      description: cleanDescription,
+      imageUrl: cleanImageUrl,
       startsAt: date.toISOString(),
+      endsAt: cleanEndsAt,
       status: 'draft',
       tierIds: [],
       createdAt: new Date().toISOString(),
@@ -121,10 +178,16 @@ export class EventService {
       partial.city = requireText(input.city, 'City');
     }
     if (input.venue !== undefined) {
-      if (typeof input.venue !== 'string') {
-        throw new DomainError('VALIDATION', 'Venue must be a string');
-      }
-      partial.venue = input.venue.trim();
+      partial.venue = optionalText(input.venue, 'Venue');
+    }
+    if (input.category !== undefined) {
+      partial.category = optionalText(input.category, 'Category');
+    }
+    if (input.description !== undefined) {
+      partial.description = optionalText(input.description, 'Description');
+    }
+    if (input.imageUrl !== undefined) {
+      partial.imageUrl = optionalImageUrl(input.imageUrl);
     }
     if (input.startsAt !== undefined) {
       if (
@@ -143,6 +206,15 @@ export class EventService {
         throw new DomainError('VALIDATION', 'startsAt must be a valid date');
       }
       partial.startsAt = date.toISOString();
+    }
+    if (input.endsAt !== undefined) {
+      partial.endsAt = optionalDateIso(input.endsAt, 'endsAt');
+    }
+
+    const effectiveStart = new Date(partial.startsAt || event.startsAt).getTime();
+    const effectiveEnd = partial.endsAt !== undefined ? partial.endsAt : event.endsAt;
+    if (effectiveEnd && new Date(effectiveEnd).getTime() < effectiveStart) {
+      throw new DomainError('VALIDATION', 'endsAt cannot be earlier than startsAt');
     }
 
     return this.#repo.updateEvent(event.id, partial);
@@ -194,7 +266,14 @@ export class EventService {
       ...tier,
       seatsLeft: Math.max(0, tier.capacity - tier.sold),
     }));
-    return { ...event, tiers };
+    const organizer = typeof this.#repo.findUserById === 'function'
+      ? await this.#repo.findUserById(event.organizerId)
+      : null;
+    return {
+      ...event,
+      organizerEmail: organizer ? organizer.email : null,
+      tiers,
+    };
   }
 
   async listOrganizerEvents(organizerId) {
@@ -296,7 +375,11 @@ export class EventService {
         title: event.title,
         city: event.city,
         venue: event.venue,
+        category: event.category || '',
+        description: event.description || '',
+        imageUrl: event.imageUrl || '',
         startsAt: event.startsAt,
+        endsAt: event.endsAt || null,
         status: event.status,
         tierCount: tiers.length,
         minPriceCents,

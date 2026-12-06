@@ -44,6 +44,7 @@ export function filterEvents(summaries, criteria = {}) {
   const {
     q,
     city,
+    category,
     from,
     to,
     maxPriceCents,
@@ -67,13 +68,17 @@ export function filterEvents(summaries, criteria = {}) {
 
   const queryTerm = typeof q === 'string' ? q.trim().toLowerCase() : null;
   const cityFilter = typeof city === 'string' ? city.trim().toLowerCase() : null;
+  const categoryFilter = typeof category === 'string' ? category.trim().toLowerCase() : null;
 
   return summaries.filter((event) => {
-    // 1. Text search on title or venue (case-insensitive substring)
+    // 1. Text search on title, venue, city, category, or description (case-insensitive substring)
     if (queryTerm) {
       const titleMatch = (event.title || '').toLowerCase().includes(queryTerm);
       const venueMatch = (event.venue || '').toLowerCase().includes(queryTerm);
-      if (!titleMatch && !venueMatch) {
+      const cityMatch = (event.city || '').toLowerCase().includes(queryTerm);
+      const categoryMatch = (event.category || '').toLowerCase().includes(queryTerm);
+      const descMatch = (event.description || '').toLowerCase().includes(queryTerm);
+      if (!titleMatch && !venueMatch && !cityMatch && !categoryMatch && !descMatch) {
         return false;
       }
     }
@@ -81,6 +86,13 @@ export function filterEvents(summaries, criteria = {}) {
     // 2. City filter (case-insensitive exact match)
     if (cityFilter) {
       if ((event.city || '').toLowerCase() !== cityFilter) {
+        return false;
+      }
+    }
+
+    // 2b. Category filter (case-insensitive exact match)
+    if (categoryFilter) {
+      if ((event.category || '').toLowerCase() !== categoryFilter) {
         return false;
       }
     }

@@ -3,6 +3,13 @@
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
 
+## Build 6 Extension: Event Catalogue Expansion & Discovery
+
+### Prompt 1: Expand Tixora event catalogue and homepage discovery experience
+- **What I asked:** Expand the event catalogue on a branch off `main` with 15–20 realistic Nigerian events across 7 categories (`Music & Entertainment`, `Technology & Innovation`, `Business & Entrepreneurship`, `Education & Learning`, `Sports & Fitness`, `Food & Lifestyle`, `Arts & Culture`), local event cover imagery, improved homepage discovery (hero search, Browse by Category, Featured Events, Upcoming Events, full search/filter/sort), rich event detail pages, and idempotent SQLite seeding without breaking Builds 1–9 contracts.
+- **What came back:** Extended SQLite schema/migrations (`category`, `description`, `image_url`, `ends_at`), updated `filterEvents` (`category` + keyword fields) while leaving `mergeSort` intact, generated 19 local SVG cover assets under `public/images/events/`, updated `scripts/seed.js` with 18 idempotent published Nigerian events across 7 cities, upgraded `index.html`, `home.js`, `event.js`, `organizer.html`, `organizer.js`, `styles.css`, and added `test/catalogExpansion.test.js`.
+- **What was wrong (or "nothing"):** Clarified upfront that old branch `build-6` only had pre-Build-7 mock data with no backend connection, so branching from `main` (`build-6-catalog`) preserved the live SQLite backend and REST API; also added URL scheme validation on `imageUrl` (`javascript:`/`data:` rejected with `VALIDATION`), `endsAt >= startsAt` checks, and `onerror` image fallback to `default-event.svg`. Ran full `npm test` (71 tests passing).
+
 ## Build 9
 
 ### Prompt 1: QR check-in, CI, security, demo-ready

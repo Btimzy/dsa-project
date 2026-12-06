@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450" role="img" aria-label="FOOD & CULTURE event cover">
+  <defs>
+    <linearGradient id="bg-food1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7c2d12"/>
+      <stop offset="55%" stop-color="#c2410c"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <radialGradient id="glow-food1" cx="75%" cy="25%" r="55%">
+      <stop offset="0%" stop-color="#fdba74" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#fdba74" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bar-food1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#fdba74"/>
+      <stop offset="100%" stop-color="#facc15"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg-food1)"/>
+  <rect width="800" height="450" fill="url(#glow-food1)"/>
+  <g opacity="0.12" stroke="#ffffff" stroke-width="1">
+    <line x1="0" y1="90" x2="800" y2="90"/>
+    <line x1="0" y1="180" x2="800" y2="180"/>
+    <line x1="0" y1="270" x2="800" y2="270"/>
+    <line x1="0" y1="360" x2="800" y2="360"/>
+    <line x1="160" y1="0" x2="160" y2="450"/>
+    <line x1="320" y1="0" x2="320" y2="450"/>
+    <line x1="480" y1="0" x2="480" y2="450"/>
+    <line x1="640" y1="0" x2="640" y2="450"/>
+  </g>
+  
+    <circle cx="520" cy="230" r="126" fill="rgba(255,255,255,0.12)" stroke="#ffffff" stroke-opacity="0.35" stroke-width="3"/>
+    <circle cx="520" cy="230" r="90" fill="#fdba74" opacity="0.45"/>
+    <circle cx="485" cy="212" r="26" fill="#facc15"/>
+    <circle cx="548" cy="202" r="20" fill="#fde047"/>
+    <circle cx="534" cy="256" r="24" fill="#fb7185"/>
+    <g stroke="#ffffff" stroke-width="7" stroke-linecap="round" opacity="0.9">
+      <line x1="185" y1="150" x2="185" y2="310"/>
+      <path d="M168 150 V205 C168 220 202 220 202 205 V150" fill="none"/>
+      <line x1="255" y1="150" x2="255" y2="310"/>
+      <path d="M255 150 C278 165 278 210 255 225" fill="rgba(255,255,255,0.28)"/>
+    </g>
+  
+  <rect x="44" y="34" width="184" height="30" rx="15" fill="rgba(255,255,255,0.14)" stroke="rgba(255,255,255,0.28)"/>
+  <circle cx="62" cy="49" r="5" fill="#fdba74"/>
+  <text x="76" y="54" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" letter-spacing="1">FOOD & CULTURE</text>
+  <rect x="0" y="440" width="800" height="10" fill="url(#bar-food1)"/>
+</svg>

@@ -21,76 +21,151 @@
   </header>
 
   <main class="main-content">
+    <!-- Hero Section -->
     <section class="hero-banner" aria-label="Welcome to Tixora">
       <div class="hero-banner-copy">
-        <span class="hero-eyebrow">Discover events. Book experiences.</span>
-        <h1>Discover Upcoming Events</h1>
-        <p>Find live concerts, tech summits, workshops, and cultural experiences. Reserve seats with real-time availability and instant digital references.</p>
+        <span class="hero-eyebrow">Tixora Event Discovery Marketplace</span>
+        <h1>Find Your Next Unforgettable Experience.</h1>
+        <p>Explore concerts, conferences, workshops, festivals and experiences happening around you.</p>
+
+        <form id="hero-search-form" class="hero-search-form" role="search" aria-label="Quick event search">
+          <label for="hero-search-input" class="sr-only">Search events by title, venue, city, or keyword</label>
+          <input
+            type="search"
+            id="hero-search-input"
+            class="hero-search-input"
+            placeholder="Search concerts, tech summits, workshops, cities..."
+            autocomplete="off"
+          />
+          <button type="submit" id="hero-search-btn" class="btn btn-accent">Search</button>
+          <a href="#events-section" id="explore-events-link" class="btn btn-hero-light">Explore Events</a>
+        </form>
       </div>
-      <div class="hero-cta-group">
-        <a href="#events-section" class="btn btn-hero-light">Browse Events</a>
+
+      <div class="hero-side-panel">
+        <div class="hero-stat-pill" id="catalog-summary-pill">Live Verified Inventory</div>
         <a href="organizer.html" class="btn btn-hero-outline">Host an Event</a>
       </div>
     </section>
 
-    <!-- Search & Filter Controls -->
-    <section class="filters-card" aria-label="Event search and filter controls">
-      <form id="filter-form" class="filters-grid" onsubmit="event.preventDefault();">
-        <div class="form-group">
-          <label for="search-input">Search Events</label>
-          <input
-            type="text"
-            id="search-input"
-            class="form-input"
-            placeholder="Search by title or venue..."
-            autocomplete="off"
-          />
+    <!-- Browse by Category -->
+    <section class="category-showcase" aria-label="Browse by category">
+      <div class="section-heading-row">
+        <div>
+          <h2 class="section-title">Browse by Category</h2>
+          <p class="section-subtitle">Jump straight into live music, engineering conferences, founder mixers, workshops, sports, cuisine, and arts.</p>
         </div>
-
-        <div class="form-group">
-          <label for="city-filter">City</label>
-          <select id="city-filter" class="form-select">
-            <option value="">All Cities</option>
-            <option value="Lagos">Lagos</option>
-            <option value="Abuja">Abuja</option>
-            <option value="Port Harcourt">Port Harcourt</option>
-            <option value="Ibadan">Ibadan</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="max-price-input">Max Price (₦)</label>
-          <input
-            type="number"
-            id="max-price-input"
-            class="form-input"
-            min="0"
-            step="500"
-            placeholder="e.g. 5000"
-          />
-        </div>
-
-        <div class="form-group">
-          <label for="sort-select">Sort By</label>
-          <select id="sort-select" class="form-select">
-            <option value="date">Date (Earliest first)</option>
-            <option value="price">Price (Lowest first)</option>
-            <option value="availability">Availability (Most seats left)</option>
-          </select>
-        </div>
-
-        <div class="filter-actions">
-          <label for="only-available-toggle" class="inline-checkbox-label">
-            <input type="checkbox" id="only-available-toggle" />
-            <span>Seats available only</span>
-          </label>
-          <button type="button" id="reset-filters-btn" class="btn btn-secondary">Reset</button>
-        </div>
-      </form>
+      </div>
+      <div id="category-pills" class="category-pills" role="group" aria-label="Event category quick filters">
+        <!-- Populated dynamically by home.js via ui.el() -->
+      </div>
     </section>
 
-    <!-- Events List Container -->
-    <section id="events-section" aria-label="Events list">
+    <!-- Featured Events -->
+    <section id="featured-section" class="featured-section" aria-label="Featured events">
+      <div class="section-heading-row">
+        <div>
+          <h2 class="section-title">Featured Events</h2>
+          <p class="section-subtitle">Standout upcoming experiences curated from live organizer listings across Nigeria.</p>
+        </div>
+      </div>
+      <div id="featured-container" class="featured-grid" aria-live="polite">
+        <!-- Featured cards rendered dynamically by home.js -->
+      </div>
+    </section>
+
+    <!-- Search & Filter Controls -->
+    <section id="events-section" class="catalog-section" aria-label="Explore all upcoming events">
+      <div class="section-heading-row">
+        <div>
+          <h2 class="section-title" id="catalog-heading">Upcoming Events</h2>
+          <p class="section-subtitle" id="catalog-results-meta">Showing live published events sorted using Merge Sort.</p>
+        </div>
+      </div>
+
+      <section class="filters-card" aria-label="Event search and filter controls">
+        <form id="filter-form" class="filters-grid" onsubmit="event.preventDefault();">
+          <div class="form-group">
+            <label for="search-input">Search Events</label>
+            <input
+              type="text"
+              id="search-input"
+              class="form-input"
+              placeholder="Title, venue, keyword..."
+              autocomplete="off"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="category-filter">Category</label>
+            <select id="category-filter" class="form-select">
+              <option value="">All Categories</option>
+              <option value="Music &amp; Entertainment">Music &amp; Entertainment</option>
+              <option value="Technology &amp; Innovation">Technology &amp; Innovation</option>
+              <option value="Business &amp; Entrepreneurship">Business &amp; Entrepreneurship</option>
+              <option value="Education &amp; Learning">Education &amp; Learning</option>
+              <option value="Sports &amp; Fitness">Sports &amp; Fitness</option>
+              <option value="Food &amp; Lifestyle">Food &amp; Lifestyle</option>
+              <option value="Arts &amp; Culture">Arts &amp; Culture</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="city-filter">City</label>
+            <select id="city-filter" class="form-select">
+              <option value="">All Cities</option>
+              <option value="Lagos">Lagos</option>
+              <option value="Abuja">Abuja</option>
+              <option value="Port Harcourt">Port Harcourt</option>
+              <option value="Ibadan">Ibadan</option>
+              <option value="Enugu">Enugu</option>
+              <option value="Kaduna">Kaduna</option>
+              <option value="Jos">Jos</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="from-date-input">From Date</label>
+            <input type="date" id="from-date-input" class="form-input" />
+          </div>
+
+          <div class="form-group">
+            <label for="to-date-input">To Date</label>
+            <input type="date" id="to-date-input" class="form-input" />
+          </div>
+
+          <div class="form-group">
+            <label for="max-price-input">Max Price (₦)</label>
+            <input
+              type="number"
+              id="max-price-input"
+              class="form-input"
+              min="0"
+              step="500"
+              placeholder="e.g. 10000"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="sort-select">Sort By</label>
+            <select id="sort-select" class="form-select">
+              <option value="date">Date (Earliest first)</option>
+              <option value="price">Price (Lowest first)</option>
+              <option value="availability">Availability (Most seats left)</option>
+            </select>
+          </div>
+
+          <div class="filter-actions">
+            <label for="only-available-toggle" class="inline-checkbox-label">
+              <input type="checkbox" id="only-available-toggle" />
+              <span>Seats available only</span>
+            </label>
+            <button type="button" id="reset-filters-btn" class="btn btn-secondary">Reset</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Full Event Discovery Grid -->
       <div id="events-container" class="events-grid" aria-live="polite">
         <!-- Event cards rendered dynamically by home.js via ui.el() -->
       </div>

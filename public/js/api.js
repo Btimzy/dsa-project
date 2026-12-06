@@ -109,6 +109,7 @@ export async function listEvents(criteria = {}, sortBy = 'date') {
   const params = new URLSearchParams();
   if (criteria.q && criteria.q.trim()) params.set('q', criteria.q.trim());
   if (criteria.city && criteria.city.trim()) params.set('city', criteria.city.trim());
+  if (criteria.category && criteria.category.trim()) params.set('category', criteria.category.trim());
   if (criteria.from) params.set('from', criteria.from);
   if (criteria.to) params.set('to', criteria.to);
   if (criteria.onlyAvailable) params.set('onlyAvailable', 'true');

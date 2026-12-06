@@ -49,8 +49,27 @@
           </div>
 
           <div class="form-group">
+            <label for="evt-category">Category (Optional)</label>
+            <select id="evt-category" class="form-select">
+              <option value="">Select category...</option>
+              <option value="Music &amp; Entertainment">Music &amp; Entertainment</option>
+              <option value="Technology &amp; Innovation">Technology &amp; Innovation</option>
+              <option value="Business &amp; Entrepreneurship">Business &amp; Entrepreneurship</option>
+              <option value="Education &amp; Learning">Education &amp; Learning</option>
+              <option value="Sports &amp; Fitness">Sports &amp; Fitness</option>
+              <option value="Food &amp; Lifestyle">Food &amp; Lifestyle</option>
+              <option value="Arts &amp; Culture">Arts &amp; Culture</option>
+            </select>
+          </div>
+
+          <div class="form-group">
             <label for="evt-starts-at">Date &amp; Time</label>
             <input type="datetime-local" id="evt-starts-at" class="form-input" required />
+          </div>
+
+          <div class="form-group form-group-wide">
+            <label for="evt-description">Description (Optional)</label>
+            <input type="text" id="evt-description" class="form-input" placeholder="Brief summary of what attendees will experience..." />
           </div>
 
           <div class="filter-actions">
