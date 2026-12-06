@@ -124,21 +124,54 @@ async function init() {
 function renderEventHeader(event) {
   eventHeaderContainer.textContent = '';
 
+  const fallbackCover = 'images/events/default-event.svg';
+  const coverImg = el('img', {
+    src: event.imageUrl || fallbackCover,
+    alt: `${event.title} cover image`,
+    className: 'event-hero-cover',
+  });
+  coverImg.addEventListener('error', () => {
+    if (!coverImg.dataset.fallbackApplied) {
+      coverImg.dataset.fallbackApplied = '1';
+      coverImg.src = fallbackCover;
+    }
+  });
+
+  const scheduleText = event.endsAt
+    ? `${formatDate(event.startsAt)} — ${formatDate(event.endsAt)}`
+    : formatDate(event.startsAt);
+
   const headerCard = el(
     'section',
     { className: 'event-hero-card' },
+    el('div', { className: 'event-hero-media' }, coverImg),
     el(
       'div',
-      { className: 'hero-header' },
-      el('h1', { style: 'font-size: 2rem; font-weight: 800; color: var(--primary-dark);' }, event.title),
-      el('span', { className: 'badge badge-city' }, event.city)
-    ),
-    el(
-      'div',
-      { className: 'hero-meta-grid' },
-      el('div', { className: 'hero-meta-col' }, el('h3', {}, 'Date & Time'), el('p', {}, formatDate(event.startsAt))),
-      el('div', { className: 'hero-meta-col' }, el('h3', {}, 'Location / Venue'), el('p', {}, event.venue || 'To be announced')),
-      el('div', { className: 'hero-meta-col' }, el('h3', {}, 'Status'), el('p', {}, event.status.toUpperCase()))
+      { className: 'event-hero-content' },
+      el(
+        'div',
+        { className: 'hero-header' },
+        el(
+          'div',
+          { className: 'hero-title-group' },
+          event.category
+            ? el('span', { className: 'badge badge-category' }, event.category)
+            : null,
+          el('h1', { style: 'font-size: 2rem; font-weight: 800; color: var(--primary-dark);' }, event.title)
+        ),
+        el('span', { className: 'badge badge-city' }, event.city)
+      ),
+      event.description
+        ? el('p', { className: 'event-hero-description' }, event.description)
+        : null,
+      el(
+        'div',
+        { className: 'hero-meta-grid' },
+        el('div', { className: 'hero-meta-col' }, el('h3', {}, 'Schedule'), el('p', {}, scheduleText)),
+        el('div', { className: 'hero-meta-col' }, el('h3', {}, 'Venue & City'), el('p', {}, `${event.venue || 'To be announced'}, ${event.city}`)),
+        el('div', { className: 'hero-meta-col' }, el('h3', {}, 'Organizer'), el('p', {}, event.organizerEmail || event.organizerId)),
+        el('div', { className: 'hero-meta-col' }, el('h3', {}, 'Status'), el('p', {}, event.status.toUpperCase()))
+      )
     )
   );
 

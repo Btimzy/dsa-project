@@ -18,7 +18,11 @@ CREATE TABLE IF NOT EXISTS events (
   title TEXT NOT NULL,
   city TEXT NOT NULL,
   venue TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  image_url TEXT NOT NULL DEFAULT '',
   starts_at TEXT NOT NULL,
+  ends_at TEXT,
   status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
   created_at TEXT NOT NULL
 );
@@ -78,6 +82,7 @@ CREATE TABLE IF NOT EXISTS waitlist_entries (
 );
 
 CREATE INDEX IF NOT EXISTS idx_events_status ON events(status);
+CREATE INDEX IF NOT EXISTS idx_events_category ON events(category);
 CREATE INDEX IF NOT EXISTS idx_event_staff_user ON event_staff(staff_user_id);
 CREATE INDEX IF NOT EXISTS idx_tiers_event_id ON ticket_tiers(event_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_reference ON bookings(reference);

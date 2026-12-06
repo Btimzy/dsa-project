@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450" role="img" aria-label="FOOTBALL CUP event cover">
+  <defs>
+    <linearGradient id="bg-spt1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14532d"/>
+      <stop offset="55%" stop-color="#15803d"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <radialGradient id="glow-spt1" cx="75%" cy="25%" r="55%">
+      <stop offset="0%" stop-color="#86efac" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#86efac" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bar-spt1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#86efac"/>
+      <stop offset="100%" stop-color="#facc15"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg-spt1)"/>
+  <rect width="800" height="450" fill="url(#glow-spt1)"/>
+  <g opacity="0.12" stroke="#ffffff" stroke-width="1">
+    <line x1="0" y1="90" x2="800" y2="90"/>
+    <line x1="0" y1="180" x2="800" y2="180"/>
+    <line x1="0" y1="270" x2="800" y2="270"/>
+    <line x1="0" y1="360" x2="800" y2="360"/>
+    <line x1="160" y1="0" x2="160" y2="450"/>
+    <line x1="320" y1="0" x2="320" y2="450"/>
+    <line x1="480" y1="0" x2="480" y2="450"/>
+    <line x1="640" y1="0" x2="640" y2="450"/>
+  </g>
+  
+    <ellipse cx="520" cy="250" rx="220" ry="125" fill="none" stroke="#86efac" stroke-width="14" opacity="0.4"/>
+    <ellipse cx="520" cy="250" rx="185" ry="96" fill="none" stroke="#ffffff" stroke-width="3" stroke-dasharray="12 10" opacity="0.5"/>
+    <circle cx="240" cy="220" r="64" fill="#facc15" opacity="0.88"/>
+    <polygon points="240,175 266,195 256,226 224,226 214,195" fill="#ffffff"/>
+    <path d="M90 315 Q260 265 440 310 T740 270" fill="none" stroke="#86efac" stroke-width="6" stroke-linecap="round"/>
+  
+  <rect x="44" y="34" width="184" height="30" rx="15" fill="rgba(255,255,255,0.14)" stroke="rgba(255,255,255,0.28)"/>
+  <circle cx="62" cy="49" r="5" fill="#86efac"/>
+  <text x="76" y="54" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" letter-spacing="1">FOOTBALL CUP</text>
+  <rect x="0" y="440" width="800" height="10" fill="url(#bar-spt1)"/>
+</svg>

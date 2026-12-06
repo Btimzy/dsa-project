@@ -23,6 +23,8 @@ const createEventForm = document.getElementById('create-event-form');
 const titleInput = document.getElementById('evt-title');
 const cityInput = document.getElementById('evt-city');
 const venueInput = document.getElementById('evt-venue');
+const categoryInput = document.getElementById('evt-category');
+const descriptionInput = document.getElementById('evt-description');
 const startsAtInput = document.getElementById('evt-starts-at');
 const createEventBtn = document.getElementById('create-event-btn');
 
@@ -479,11 +481,15 @@ createEventForm?.addEventListener('submit', async (e) => {
       title: titleInput.value.trim(),
       city: cityInput.value.trim(),
       venue: venueInput.value.trim(),
+      category: categoryInput?.value || '',
+      description: descriptionInput?.value.trim() || '',
       startsAt: startsAtIso,
     });
     titleInput.value = '';
     cityInput.value = '';
     venueInput.value = '';
+    if (categoryInput) categoryInput.value = '';
+    if (descriptionInput) descriptionInput.value = '';
     startsAtInput.value = '';
     showStatus(`Created draft event "${created.title}". Add ticket tiers and publish when ready!`);
     await loadEvents();

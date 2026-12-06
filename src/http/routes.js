@@ -19,6 +19,7 @@ export function registerRoutes(router, {
     const criteria = {
       q: query.q,
       city: query.city,
+      category: query.category,
       from: query.from,
       to: query.to,
       onlyAvailable: query.onlyAvailable === 'true',

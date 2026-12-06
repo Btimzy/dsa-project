@@ -8,6 +8,26 @@ import { config } from '../config.js';
 
 const SCHEMA_PATH = fileURLToPath(new URL('./schema.sql', import.meta.url));
 
+function ensureEventColumns(db) {
+  const columns = db.prepare('PRAGMA table_info(events)').all();
+  if (columns.length === 0) {
+    return;
+  }
+  const names = new Set(columns.map((c) => c.name));
+  const migrations = [
+    ['category', "TEXT NOT NULL DEFAULT ''"],
+    ['description', "TEXT NOT NULL DEFAULT ''"],
+    ['image_url', "TEXT NOT NULL DEFAULT ''"],
+    ['ends_at', 'TEXT'],
+  ];
+
+  for (const [colName, colType] of migrations) {
+    if (!names.has(colName)) {
+      db.exec(`ALTER TABLE events ADD COLUMN ${colName} ${colType};`);
+    }
+  }
+}
+
 function ensureBookingColumns(db) {
   const columns = db.prepare('PRAGMA table_info(bookings)').all();
   if (columns.length === 0) {
@@ -43,6 +63,7 @@ export function createDatabaseConnection(dbPath = config.dbPath) {
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA journal_mode = WAL;');
 
+  ensureEventColumns(db);
   ensureBookingColumns(db);
   const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf-8');
   db.exec(schemaSql);

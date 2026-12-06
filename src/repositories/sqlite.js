@@ -12,7 +12,11 @@ function mapEventRow(row, tierIds = []) {
     title: row.title,
     city: row.city,
     venue: row.venue || '',
+    category: row.category || '',
+    description: row.description || '',
+    imageUrl: row.image_url || '',
     startsAt: row.starts_at,
+    endsAt: row.ends_at || null,
     status: row.status,
     tierIds,
     createdAt: row.created_at,
@@ -193,8 +197,11 @@ export class SqliteRepository {
 
   async createEvent(event) {
     const stmt = this.#db.prepare(`
-      INSERT INTO events (id, organizer_id, title, city, venue, starts_at, status, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO events (
+        id, organizer_id, title, city, venue, category, description, image_url,
+        starts_at, ends_at, status, created_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     stmt.run(
       event.id,
@@ -202,7 +209,11 @@ export class SqliteRepository {
       event.title,
       event.city,
       event.venue || '',
+      event.category || '',
+      event.description || '',
+      event.imageUrl || '',
       event.startsAt,
+      event.endsAt || null,
       event.status || 'draft',
       event.createdAt || new Date().toISOString()
     );
@@ -240,9 +251,25 @@ export class SqliteRepository {
       fields.push('venue = ?');
       values.push(partial.venue);
     }
+    if (partial.category !== undefined) {
+      fields.push('category = ?');
+      values.push(partial.category);
+    }
+    if (partial.description !== undefined) {
+      fields.push('description = ?');
+      values.push(partial.description);
+    }
+    if (partial.imageUrl !== undefined) {
+      fields.push('image_url = ?');
+      values.push(partial.imageUrl);
+    }
     if (partial.startsAt !== undefined) {
       fields.push('starts_at = ?');
       values.push(partial.startsAt);
+    }
+    if (partial.endsAt !== undefined) {
+      fields.push('ends_at = ?');
+      values.push(partial.endsAt);
     }
     if (partial.status !== undefined) {
       fields.push('status = ?');
